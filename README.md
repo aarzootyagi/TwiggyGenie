@@ -1,0 +1,151 @@
+# Twiggy Genie
+
+Twiggy Genie is a food-ordering system made of three services on one shared TypeScript domain core:
+
+| Workspace                            | Service                                                      | Phase 1 status                               |
+| ------------------------------------ | ------------------------------------------------------------ | -------------------------------------------- |
+| `apps/web` (`@twiggy/web`)           | Next.js App Router web app                                   | Health route and foundation page only        |
+| `apps/api` (`@twiggy/api`)           | Fastify commerce API                                         | Health and database-readiness routes only    |
+| `apps/mcp` (`@twiggy/mcp`)           | Node.js MCP server                                           | Health route and MCP transport scaffold only |
+| `packages/config` (`@twiggy/config`) | Environment validation, structured logger, clock abstraction | Implemented with tests                       |
+| `packages/domain` (`@twiggy/domain`) | Shared domain error contract                                 | Error codes and `DomainError` only           |
+| `packages/db` (`@twiggy/db`)         | Prisma client, migrations, PostgreSQL baseline               | Baseline migration and connectivity test     |
+
+**Current phase:** Phase 1 — Foundation. No authentication, catalogue import, carts, previews, orders, MCP tools, agent logic, or commerce UI have been implemented yet. See [`docs/DEVELOPMENT_PLAN.md`](docs/DEVELOPMENT_PLAN.md) for the approved phase sequence and [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the target design.
+
+## Stack
+
+- Node.js 22 and npm workspaces (see `.nvmrc`)
+- TypeScript 5.9 with strict settings
+- Next.js 16 (App Router), React 19, Tailwind CSS 4
+- Fastify 5 for the API and MCP HTTP services
+- PostgreSQL 17 via Docker Compose
+- Prisma 7 with the PostgreSQL driver adapter
+- Zod 4 environment validation, Pino structured logging with redaction
+- ESLint, Prettier, Vitest, and GitHub Actions CI
+
+## Prerequisites
+
+- Node.js 22 and npm 10+
+- Docker Engine/Desktop with `docker compose`
+- `openssl` (or another cryptographically secure random source) to generate local secrets
+
+## Setup
+
+1. Install dependencies:
+
+   ```bash
+   npm install
+   ```
+
+   `postinstall` generates the Prisma client. The generated client is ignored by Git.
+
+2. Create local environment configuration:
+
+   ```bash
+   cp .env.example .env
+   ```
+
+   Replace `AUTH_SECRET` and `EVAL_SECRET` with independent random values, for example:
+
+   ```bash
+   openssl rand -hex 32
+   ```
+
+   Never commit `.env`. Only `.env.example` belongs in the repository. Some hosts already use port `5432`; if so, set `POSTGRES_PORT` (for example `5433`) in `.env` and update both database URLs to the same port.
+
+3. Start PostgreSQL:
+
+   ```bash
+   docker compose up -d db
+   ```
+
+   The Compose initialization creates the development database (`twiggy_genie`) and the separate test database (`twiggy_genie_test`). The database volume persists across restarts. Use `docker compose down -v` only when a clean local database volume is intended.
+
+4. Apply migrations:
+
+   ```bash
+   npm run db:migrate
+   ```
+
+5. Start the services:
+
+   ```bash
+   npm run dev
+   ```
+
+   `predev` builds the shared packages first.
+
+| Service     | Local URL                   | Phase 1 check               |
+| ----------- | --------------------------- | --------------------------- |
+| Web         | `http://localhost:3000`     | `GET /api/health`           |
+| API         | `http://localhost:4000`     | `GET /health`, `GET /ready` |
+| MCP service | `http://localhost:4001`     | `GET /health`               |
+| PostgreSQL  | `localhost:5432` by default | `docker compose ps`         |
+
+## Configuration
+
+Copy `.env.example` to `.env` and adjust as needed. Secrets are never committed.
+
+| Variable                                   | Purpose                                                              | Default / notes                          |
+| ------------------------------------------ | -------------------------------------------------------------------- | ---------------------------------------- |
+| `NODE_ENV`                                 | Runtime mode                                                         | `development`                            |
+| `LOG_LEVEL`                                | Pino log level                                                       | `info`                                   |
+| `API_HOST`, `API_PORT`                     | API listen address                                                   | `0.0.0.0`, `4000`                        |
+| `MCP_HOST`, `MCP_PORT`                     | MCP listen address                                                   | `0.0.0.0`, `4001`                        |
+| `DATABASE_URL`                             | Prisma/PostgreSQL application connection                             | Compose local URL                        |
+| `TEST_DATABASE_URL`                        | Test database connection                                             | Separate test database                   |
+| `AUTH_SECRET`                              | Future sessions/token signing secret; required by API env validation | At least 32 characters; generate locally |
+| `EVAL_MODE`                                | Enables evaluation-only routes when true                             | `false`                                  |
+| `EVAL_SECRET`                              | Required when `EVAL_MODE=true`                                       | At least 32 characters; evaluation only  |
+| `WEB_ORIGIN`                               | Allowed browser origin for API CORS and future origin checks         | `http://localhost:3000`                  |
+| `API_URL`                                  | Server-side API base URL for the web app                             | `http://localhost:4000`                  |
+| `MCP_URL`                                  | MCP endpoint URL                                                     | `http://localhost:4001/mcp`              |
+| `NEXT_PUBLIC_API_URL`                      | Browser-visible API URL; no secrets allowed                          | `http://localhost:4000`                  |
+| `NEXT_PUBLIC_APP_NAME`                     | Web app display name                                                 | `Twiggy Genie`                           |
+| `LLM_PROVIDER`, `LLM_MODEL`, `LLM_API_KEY` | Future provider selection; not used in Phase 1                       | Leave unset until needed                 |
+
+The API and MCP services validate their environment at startup and fail fast with variable paths (never values). The web health route validates its required public configuration when requested.
+
+## Database and tests
+
+```bash
+# Apply migrations to the development database
+npm run db:migrate
+
+# Apply migrations to the separate test database
+npm run db:migrate:test
+
+# Lint, typecheck, format check, tests, and build
+npm run lint
+npm run typecheck
+npm run format:check
+npm test
+npm run build
+```
+
+`npm test` runs Vitest unit tests and the PostgreSQL connectivity test. The database test requires `docker compose up -d db` and `npm run db:migrate:test` first.
+
+Create a new Prisma migration after schema changes:
+
+```bash
+npm run db:migrate:dev -- --name <migration_name>
+```
+
+## Dataset
+
+The supplied dataset is downloaded locally under `data/source/` and is intentionally ignored by Git because the archive has no license file. Source details, checksums, normalization rules, and the planned import contract are recorded in [`docs/DATA_DICTIONARY.md`](docs/DATA_DICTIONARY.md). Catalogue import begins in Phase 2 and has not been implemented in Phase 1.
+
+## External contract status
+
+- `POST /api/eval/token` is specified in `AGENTS.md` and `docs/ARCHITECTURE.md`; it is **not implemented yet** (planned for Phase 3).
+- `/mcp` Streamable HTTP transport and the exact eight tools are **not implemented yet** (planned for Phase 4). `apps/mcp` currently provides only the service foundation and health endpoint.
+- Evaluation commands and OpenAI-compatible provider credentials are **not implemented yet** (planned for Phases 5–7).
+
+## Security
+
+See [`docs/SECURITY.md`](docs/SECURITY.md) for the current baseline, Phase 1 controls, and planned mitigations. This project is not yet suitable for production use.
+
+## Repository
+
+This directory is its own Git repository. Unrelated files outside `TwiggyGenie/` are not part of this project and must not be added.

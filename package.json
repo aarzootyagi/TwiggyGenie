@@ -1,0 +1,48 @@
+{
+  "name": "twiggy-genie",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Twiggy Genie — commerce API, MCP server, and Genie web app",
+  "license": "UNLICENSED",
+  "type": "module",
+  "engines": {
+    "node": ">=22.0.0 <23"
+  },
+  "packageManager": "npm@10.9.7",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "postinstall": "npm run db:generate",
+    "predev": "npm run build:packages",
+    "dev": "concurrently -k -n api,mcp,web -c blue,magenta,green \"npm run dev -w @twiggy/api\" \"npm run dev -w @twiggy/mcp\" \"npm run dev -w @twiggy/web\"",
+    "build:packages": "npm run build -w @twiggy/config && npm run build -w @twiggy/domain && npm run build -w @twiggy/db",
+    "build": "npm run build:packages && npm run build -w @twiggy/api && npm run build -w @twiggy/mcp && npm run build -w @twiggy/web",
+    "typecheck": "npm run build:packages && npm run typecheck -w @twiggy/config && npm run typecheck -w @twiggy/domain && npm run typecheck -w @twiggy/db && npm run typecheck -w @twiggy/api && npm run typecheck -w @twiggy/mcp && npm run typecheck -w @twiggy/web",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "db:up": "docker compose up -d db",
+    "db:down": "docker compose down",
+    "db:reset": "docker compose down -v && docker compose up -d db",
+    "db:generate": "npm run generate -w @twiggy/db",
+    "db:migrate": "npm run migrate:deploy -w @twiggy/db",
+    "db:migrate:dev": "npm run migrate:dev -w @twiggy/db",
+    "db:migrate:test": "npm run migrate:test -w @twiggy/db"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "22.20.8",
+    "concurrently": "10.1.0",
+    "eslint": "10.17.0",
+    "eslint-config-next": "16.5.3",
+    "eslint-config-prettier": "10.2.0",
+    "globals": "17.15.1",
+    "prettier": "3.10.3",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.77.0",
+    "vitest": "5.1.2"
+  }
+}

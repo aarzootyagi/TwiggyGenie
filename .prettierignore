@@ -1,0 +1,10 @@
+node_modules
+dist
+.next
+out
+coverage
+data/source
+packages/db/src/generated
+apps/web/next-env.d.ts
+apps/web/AGENTS.md
+package-lock.json
