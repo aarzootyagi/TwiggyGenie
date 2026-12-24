@@ -129,7 +129,6 @@ function errorToolResult(error: unknown) {
   return {
     isError: true,
     content: [{ type: 'text' as const, text: JSON.stringify(payload) }],
-    structuredContent: { error: payload },
   };
 }
 

@@ -5,6 +5,8 @@ build/
 out/
 coverage/
 .vitest/
+playwright-report/
+test-results/
 .turbo/
 *.tsbuildinfo
 .env

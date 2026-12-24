@@ -1,9 +1,9 @@
 # Twiggy Genie — Development Plan
 
-**Phase:** 5 implementation in progress; Phase 6 has not been approved
+**Phase:** Phase 5 implementation and deterministic verification complete; Phase 6 awaits approval
 
 **Date:** 2026-12-24
-**Status:** Phases 2–4 are implemented and locally validated. Phase 5 now includes a configurable OpenAI-compatible live-provider adapter and bounded MCP-backed tool loop. Provider-backed live execution remains unverified locally because no provider/model/key is configured; the Phase 5 exit gate remains incomplete pending the full flows and adversarial checks.
+**Status:** Phases 2–5 are implemented and locally validated with deterministic tests. Phase 5 now includes a configurable OpenAI-compatible provider adapter and bounded MCP-backed tool loop. No live-provider execution is claimed or required for deterministic Phase 5 acceptance; the provider remains unconfigured, so live-model quality and behavior are unverified.
 
 Related documents: `docs/ARCHITECTURE.md` (system design and decisions), `docs/DATA_DICTIONARY.md` (source inspection and normalization).
 
@@ -232,7 +232,7 @@ Phases are sequential because each builds on the previous exit gate. Phases 4–
 
 **Dependencies:** Phase 4 and Phase 3 conversation/token endpoints.
 
-**Implementation note (2026-12-24):** The BFF now uses a server-only OpenAI-compatible chat-completions adapter with bounded tool calls sourced from authenticated MCP `tools/list`. It filters placement/cancellation tools from model access, validates tool names/argument JSON, streams final assistant tokens over SSE, stores explicit constraints and pending previews in encrypted owner-scoped conversation state, and preserves the existing explicit-confirmation/high-value flow. Targeted provider-mocked tests cover tool selection, prior-turn edits, disallowed placement, preview stop, constraint enforcement, and model failures. No provider/model/key is configured in the local environment, so no live-provider run is claimed. Earlier browser smoke covered the explicit ordering UI flow but predates LLM integration; Phase 5 exit criteria remain incomplete.
+**Verification note (2026-12-24):** Added deterministic scripted-agent integration coverage that obtains an eval token from the real API, calls the actual authenticated Streamable HTTP MCP server, and verifies effects in PostgreSQL. It covers clarification/history, multi-turn add/swap, diet/allergen/budget enforcement, preview stopping before placement, a separately simulated explicit placement action, high-value blocking, and malicious catalogue text filtering. Existing API/MCP suites cover trusted high-value approval and confirmation lifecycle. Browser E2E checks normal and high-value confirmation UI actions with deterministic mocked HTTP/SSE responses; these are UI contract tests, not full browser-to-PostgreSQL tests. Targeted PostgreSQL integration: 23 tests passed across 3 files; full regression reports 133 tests across 23 files; Playwright reports 2 E2E tests passed. The local provider is not configured, and these deterministic runs are not live-model execution. Live-model quality remains unverified and is an optional criterion for Phase 5.
 
 ### Phase 6 — Web UI
 

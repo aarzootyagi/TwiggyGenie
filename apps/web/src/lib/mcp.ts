@@ -145,12 +145,32 @@ export async function withMcp<T>(
         throw new Error('Tool is not allowlisted.');
       const result = await client.callTool({ name, arguments: args });
       const content = result.structuredContent;
+      if (result.isError === true) {
+        const structuredError =
+          typeof content === 'object' && content !== null
+            ? (content as { error?: { message?: unknown } }).error?.message
+            : undefined;
+        const text = Array.isArray(result.content)
+          ? result.content.find((item) => item.type === 'text')?.text
+          : undefined;
+        let textError: unknown;
+        if (typeof text === 'string') {
+          try {
+            textError = (JSON.parse(text) as { message?: unknown }).message;
+          } catch {
+            textError = undefined;
+          }
+        }
+        const message =
+          typeof structuredError === 'string'
+            ? structuredError
+            : typeof textError === 'string'
+              ? textError
+              : 'MCP tool failed.';
+        throw new Error(message);
+      }
       if (typeof content === 'object' && content !== null) {
         const structured = content as Record<string, unknown>;
-        if (result.isError === true) {
-          const error = structured.error as { message?: unknown } | undefined;
-          throw new Error(typeof error?.message === 'string' ? error.message : 'MCP tool failed.');
-        }
         return structured;
       }
       const contents = Array.isArray(result.content)

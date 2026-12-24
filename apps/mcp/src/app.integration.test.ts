@@ -117,6 +117,32 @@ async function connectClient(token: string) {
   return { client, transport };
 }
 
+function toolErrorCode(result: unknown) {
+  if (typeof result !== 'object' || result === null) return undefined;
+  const value = result as { structuredContent?: unknown; content?: unknown };
+  const structured = value.structuredContent;
+  if (typeof structured === 'object' && structured !== null) {
+    const error = (structured as { error?: { code?: unknown } }).error;
+    if (typeof error?.code === 'string') return error.code;
+  }
+  if (!Array.isArray(value.content)) return undefined;
+  const text = value.content.find(
+    (item): item is { type: 'text'; text: string } =>
+      typeof item === 'object' &&
+      item !== null &&
+      (item as { type?: unknown }).type === 'text' &&
+      typeof (item as { text?: unknown }).text === 'string',
+  )?.text;
+  if (!text) return undefined;
+  try {
+    const payload = JSON.parse(text) as { code?: unknown; error?: { code?: unknown } };
+    if (typeof payload.code === 'string') return payload.code;
+    return typeof payload.error?.code === 'string' ? payload.error.code : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 beforeAll(async () => {
   prisma = createPrismaClient(testDatabaseUrl);
   await resetAllTestData(prisma);
@@ -279,18 +305,14 @@ describe('official Streamable HTTP MCP transport', () => {
         arguments: { dishId: 'D0003', quantity: 1 },
       });
       expect(unsafeDiet.isError).toBe(true);
-      expect((unsafeDiet.structuredContent as { error: { code: string } }).error.code).toBe(
-        'DIET_BLOCKED',
-      );
+      expect(toolErrorCode(unsafeDiet)).toBe('DIET_BLOCKED');
 
       const unsafeAllergen = await bob.client.callTool({
         name: 'add_to_cart',
         arguments: { dishId: 'D0002', quantity: 1 },
       });
       expect(unsafeAllergen.isError).toBe(true);
-      expect((unsafeAllergen.structuredContent as { error: { code: string } }).error.code).toBe(
-        'ALLERGEN_BLOCKED',
-      );
+      expect(toolErrorCode(unsafeAllergen)).toBe('ALLERGEN_BLOCKED');
 
       await alice.client.callTool({
         name: 'add_to_cart',
@@ -304,9 +326,7 @@ describe('official Streamable HTTP MCP transport', () => {
         arguments: { confirmationId },
       });
       expect(wrongOwner.isError).toBe(true);
-      expect((wrongOwner.structuredContent as { error: { code: string } }).error.code).toBe(
-        'CONFIRMATION_INVALID',
-      );
+      expect(toolErrorCode(wrongOwner)).toBe('CONFIRMATION_INVALID');
 
       await alice.client.callTool({
         name: 'add_to_cart',
@@ -317,9 +337,7 @@ describe('official Streamable HTTP MCP transport', () => {
         arguments: { confirmationId },
       });
       expect(staleConfirmation.isError).toBe(true);
-      expect((staleConfirmation.structuredContent as { error: { code: string } }).error.code).toBe(
-        'CART_CHANGED',
-      );
+      expect(toolErrorCode(staleConfirmation)).toBe('CART_CHANGED');
 
       const freshPreview = await alice.client.callTool({ name: 'preview_order', arguments: {} });
       const freshId = (freshPreview.structuredContent as { confirmationId: string }).confirmationId;
@@ -333,9 +351,7 @@ describe('official Streamable HTTP MCP transport', () => {
         arguments: { confirmationId: freshId },
       });
       expect(replay.isError).toBe(true);
-      expect((replay.structuredContent as { error: { code: string } }).error.code).toBe(
-        'CONFIRMATION_USED',
-      );
+      expect(toolErrorCode(replay)).toBe('CONFIRMATION_USED');
     } finally {
       await alice.client.close();
       await alice.transport.close();
@@ -433,9 +449,7 @@ describe('official Streamable HTTP MCP transport', () => {
         arguments: { confirmationId },
       });
       expect(placed.isError).toBe(true);
-      expect((placed.structuredContent as { error: { code: string } }).error.code).toBe(
-        'HIGH_VALUE_CONFIRMATION_REQUIRED',
-      );
+      expect(toolErrorCode(placed)).toBe('HIGH_VALUE_CONFIRMATION_REQUIRED');
       const confirmation = await prisma.orderConfirmation.findUniqueOrThrow({
         where: { tokenHash: hashToken(confirmationId) },
       });
