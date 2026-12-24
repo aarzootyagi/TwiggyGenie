@@ -1,9 +1,9 @@
 # Twiggy Genie — Development Plan
 
-**Phase:** 2 complete; awaiting approval before Phase 3
+**Phase:** 3 complete; awaiting approval before Phase 4
 
 **Date:** 2026-12-23  
-**Status:** Phase 2 is implemented and validated. Phase 3 auth/API work has not started.
+**Status:** Phases 2 and 3 are implemented and validated. Phase 4 MCP work has not started.
 
 Related documents: `docs/ARCHITECTURE.md` (system design and decisions), `docs/DATA_DICTIONARY.md` (source inspection and normalization).
 
@@ -133,6 +133,15 @@ Phases are sequential because each builds on the previous exit gate. Phases 4–
 - Final local validation: `npm run lint`, `npm run typecheck`, `npm run format:check`, `npm test`, and `npm run build` passed. The test suite reports 96 passing tests. A clean temporary PostgreSQL database accepted all three migrations.
 - Verified local import: 6 cities, 120 restaurants, 3,000 dishes (25 per restaurant), 3,133 dish-allergen links, 3,000 known allergen records, 0 unknown records, 0 warnings, and verified source archive checksum.
 - Phase 3 remains out of scope and has not been started. The HTTP/MCP/UI foundations remain as established in Phase 1.
+
+#### Phase 3 completion record
+
+- Added session-based signup/login/logout with Argon2id password hashes, hashed opaque session tokens, expiry/revocation, strict cookie-origin checks, CORS/security headers, request IDs, body limits, and rate limits.
+- Added profile/address CRUD with profile-version bumps and invalidation of pending previews; personal and short-lived bridge token management; evaluation-only token creation gated by `EVAL_MODE` and `EVAL_SECRET`.
+- Added REST adapters for safe restaurant/menu views, cart read/edit/remove, preview read/create, trusted high-value approval, owner-scoped order tracking/cancellation, and conversation/message/tool-trace persistence. No REST placement route was added.
+- Added the `api_tokens.tokenName` migration for named personal tokens. Token plaintext is returned only during creation; token hashes are stored.
+- PostgreSQL API integration coverage includes auth/session failures, origin checks, profile/address versioning, eval gating and normalization, token lifecycle, rate limiting, diet/allergen/open checks, preview invalidation, high-value approval, trace redaction, and cross-user isolation.
+- Observed validation on 2026-12-24: `npm test` passed 108 tests in 18 files; `npm run lint`, `npm run typecheck`, and `npm run format:check` passed. Local PostgreSQL integration tests were included. No MCP protocol or client verification is claimed.
 
 ### Phase 3 — Auth and REST API
 
@@ -361,9 +370,9 @@ A phase is complete only when:
 
 ## 8. Approval gate
 
-Phase 2 is complete. The next phase is **Phase 3 — Auth and REST API**, and it will not start until the user approves:
+Phase 3 is complete. The next phase is **Phase 4 — MCP server**, and it will not start until the user approves:
 
-1. the completed Phase 2 implementation and verification summary;
-2. the Phase 3 scope in `docs/DEVELOPMENT_PLAN.md` and the existing architecture contracts.
+1. the completed Phase 3 implementation and verification summary;
+2. the Phase 4 scope in `docs/DEVELOPMENT_PLAN.md` and the existing architecture contracts.
 
-Do not begin Phase 3 until explicit approval.
+Do not begin Phase 4 until explicit approval.

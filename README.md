@@ -2,16 +2,16 @@
 
 Twiggy Genie is a food-ordering system made of three services on one shared TypeScript domain core:
 
-| Workspace                            | Service                                                      | Current status                               |
-| ------------------------------------ | ------------------------------------------------------------ | -------------------------------------------- |
-| `apps/web` (`@twiggy/web`)           | Next.js App Router web app                                   | Health route and foundation page only        |
-| `apps/api` (`@twiggy/api`)           | Fastify commerce API                                         | Health and database-readiness routes only    |
-| `apps/mcp` (`@twiggy/mcp`)           | Node.js MCP server                                           | Health route and MCP transport scaffold only |
-| `packages/config` (`@twiggy/config`) | Environment validation, structured logger, clock abstraction | Implemented with tests                       |
-| `packages/domain` (`@twiggy/domain`) | Shared commerce policies, schemas, and repository contracts  | Phase 2 complete; unit tested                |
-| `packages/db` (`@twiggy/db`)         | Prisma schema, import pipeline, and PostgreSQL repositories  | Phase 2 complete; integration tested         |
+| Workspace                            | Service                                                      | Current status                                              |
+| ------------------------------------ | ------------------------------------------------------------ | ----------------------------------------------------------- |
+| `apps/web` (`@twiggy/web`)           | Next.js App Router web app                                   | Health route and foundation page only                       |
+| `apps/api` (`@twiggy/api`)           | Fastify commerce API                                         | Phase 3 auth, profile, REST commerce, and eval-token routes |
+| `apps/mcp` (`@twiggy/mcp`)           | Node.js MCP server                                           | Health route and MCP transport scaffold only                |
+| `packages/config` (`@twiggy/config`) | Environment validation, structured logger, clock abstraction | Implemented with tests                                      |
+| `packages/domain` (`@twiggy/domain`) | Shared commerce policies, schemas, and repository contracts  | Phase 2 complete; unit tested                               |
+| `packages/db` (`@twiggy/db`)         | Prisma schema, import pipeline, and PostgreSQL repositories  | Phase 2 complete; integration tested                        |
 
-**Current phase:** Phase 2 — Data import and commerce domain is complete. Auth, REST commerce routes, MCP tools, agent logic, and commerce UI have not been implemented. Phase 3 requires explicit approval. See [`docs/DEVELOPMENT_PLAN.md`](docs/DEVELOPMENT_PLAN.md) and [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+**Current phase:** Phase 3 — Auth and REST API is implemented and locally validated. MCP tools, agent logic, and commerce UI remain future phases. See [`docs/DEVELOPMENT_PLAN.md`](docs/DEVELOPMENT_PLAN.md) and [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ## Stack
 
@@ -87,23 +87,23 @@ Twiggy Genie is a food-ordering system made of three services on one shared Type
 
 Copy `.env.example` to `.env` and adjust as needed. Secrets are never committed.
 
-| Variable                                   | Purpose                                                              | Default / notes                          |
-| ------------------------------------------ | -------------------------------------------------------------------- | ---------------------------------------- |
-| `NODE_ENV`                                 | Runtime mode                                                         | `development`                            |
-| `LOG_LEVEL`                                | Pino log level                                                       | `info`                                   |
-| `API_HOST`, `API_PORT`                     | API listen address                                                   | `0.0.0.0`, `4000`                        |
-| `MCP_HOST`, `MCP_PORT`                     | MCP listen address                                                   | `0.0.0.0`, `4001`                        |
-| `DATABASE_URL`                             | Prisma/PostgreSQL application connection                             | Compose local URL                        |
-| `TEST_DATABASE_URL`                        | Test database connection                                             | Separate test database                   |
-| `AUTH_SECRET`                              | Future sessions/token signing secret; required by API env validation | At least 32 characters; generate locally |
-| `EVAL_MODE`                                | Enables evaluation-only routes when true                             | `false`                                  |
-| `EVAL_SECRET`                              | Required when `EVAL_MODE=true`                                       | At least 32 characters; evaluation only  |
-| `WEB_ORIGIN`                               | Allowed browser origin for API CORS and future origin checks         | `http://localhost:3000`                  |
-| `API_URL`                                  | Server-side API base URL for the web app                             | `http://localhost:4000`                  |
-| `MCP_URL`                                  | MCP endpoint URL                                                     | `http://localhost:4001/mcp`              |
-| `NEXT_PUBLIC_API_URL`                      | Browser-visible API URL; no secrets allowed                          | `http://localhost:4000`                  |
-| `NEXT_PUBLIC_APP_NAME`                     | Web app display name                                                 | `Twiggy Genie`                           |
-| `LLM_PROVIDER`, `LLM_MODEL`, `LLM_API_KEY` | Future provider selection; not used in Phase 1                       | Leave unset until needed                 |
+| Variable                                   | Purpose                                                                           | Default / notes                          |
+| ------------------------------------------ | --------------------------------------------------------------------------------- | ---------------------------------------- |
+| `NODE_ENV`                                 | Runtime mode                                                                      | `development`                            |
+| `LOG_LEVEL`                                | Pino log level                                                                    | `info`                                   |
+| `API_HOST`, `API_PORT`                     | API listen address                                                                | `0.0.0.0`, `4000`                        |
+| `MCP_HOST`, `MCP_PORT`                     | MCP listen address                                                                | `0.0.0.0`, `4001`                        |
+| `DATABASE_URL`                             | Prisma/PostgreSQL application connection                                          | Compose local URL                        |
+| `TEST_DATABASE_URL`                        | Test database connection                                                          | Separate test database                   |
+| `AUTH_SECRET`                              | Required API configuration secret; opaque session/token values are hashed at rest | At least 32 characters; generate locally |
+| `EVAL_MODE`                                | Enables evaluation-only routes when true                                          | `false`                                  |
+| `EVAL_SECRET`                              | Required when `EVAL_MODE=true`                                                    | At least 32 characters; evaluation only  |
+| `WEB_ORIGIN`                               | Allowed browser origin for API CORS and future origin checks                      | `http://localhost:3000`                  |
+| `API_URL`                                  | Server-side API base URL for the web app                                          | `http://localhost:4000`                  |
+| `MCP_URL`                                  | MCP endpoint URL                                                                  | `http://localhost:4001/mcp`              |
+| `NEXT_PUBLIC_API_URL`                      | Browser-visible API URL; no secrets allowed                                       | `http://localhost:4000`                  |
+| `NEXT_PUBLIC_APP_NAME`                     | Web app display name                                                              | `Twiggy Genie`                           |
+| `LLM_PROVIDER`, `LLM_MODEL`, `LLM_API_KEY` | Future provider selection; not used in Phase 1                                    | Leave unset until needed                 |
 
 The API and MCP services validate their environment at startup and fail fast with variable paths (never values). The web health route validates its required public configuration when requested.
 
@@ -146,9 +146,20 @@ The supplied dataset is kept under `data/source/` and intentionally ignored by G
 
 ## External contract status
 
-- `POST /api/eval/token` is specified in `AGENTS.md` and `docs/ARCHITECTURE.md`; it is **not implemented yet** (planned for Phase 3).
+- The API implements signup/login/logout, session-backed profiles and addresses, personal/bridge tokens, restaurant search/menu, cart edits, preview/high-value approval, order tracking/cancellation, and conversation/tool-trace persistence. REST intentionally has no order-placement endpoint; placement remains MCP-only.
+- `POST /api/eval/token` creates a fresh isolated user and hashed, expiring MCP token. It is disabled unless `EVAL_MODE=true` and `EVAL_SECRET` is configured; send the secret in `X-Eval-Secret`. Example:
+
+  ```bash
+  curl -X POST http://localhost:4000/api/eval/token \
+    -H 'Content-Type: application/json' \
+    -H "X-Eval-Secret: $EVAL_SECRET" \
+    -d '{"diet":"veg","allergens":["peanuts"],"city":"Delhi","budget":500}'
+  ```
+
 - `/mcp` Streamable HTTP transport and the exact eight tools are **not implemented yet** (planned for Phase 4). `apps/mcp` currently provides only the service foundation and health endpoint.
 - Evaluation commands and OpenAI-compatible provider credentials are **not implemented yet** (planned for Phases 5–7).
+
+Phase 3 validation observed on 2026-12-24: `npm test` passed 108 tests in 18 files; `npm run lint`, `npm run typecheck`, and `npm run format:check` passed. PostgreSQL integration tests use the dedicated local test database. This is not production deployment or MCP-client verification.
 
 ## Security
 

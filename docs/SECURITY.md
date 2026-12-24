@@ -1,6 +1,6 @@
 # Twiggy Genie — Security Baseline
 
-**Status:** Phase 2 complete. Controls marked **planned** are not implemented yet and must be completed in the phases listed in `docs/DEVELOPMENT_PLAN.md`. This is not a claim that the current scaffold is production-ready.
+**Status:** Phases 2 and 3 are implemented and locally validated. MCP and agent controls remain planned. This is not a claim that the current system is production-ready.
 
 ## 1. Assets and trust boundaries
 
@@ -34,20 +34,18 @@ Untrusted inputs include all HTTP/MCP request bodies, headers other than the aut
 - The importer checks archive/file checksums, JSON/CSV parity, schemas/ranges, and source IDs before mutation. It imports transactionally, writes append-only audit records, and does not execute catalogue text.
 - Restaurant descriptions remain untrusted plain text. Order preview snapshots omit descriptions from commerce data.
 
-## 4. Identity, sessions, and tokens — planned
-
-Phase 3 (auth/API) and Phase 4 (MCP):
+## 4. Identity, sessions, and tokens — Phase 3 implemented
 
 - Passwords are hashed with Argon2id using per-password salts and tuned parameters; passwords are never logged.
 - Browser sessions use opaque 256-bit random tokens in `HttpOnly`, `Secure` (outside local HTTP dev), `SameSite=Lax` cookies, stored hashed at rest, with expiry, rotation/revocation, and Origin checks.
 - Bearer tokens are opaque 256-bit random values with a recognizable prefix, stored as hashes only, scoped, expiring, revocable, and shown once at creation.
-- The web BFF bridges the session to a short-lived, server-side MCP bridge token scoped to the eight tools. The browser and LLM never receive that token.
+- The API can issue a short-lived MCP bridge token to an authenticated session. The web BFF/agent integration is not implemented yet.
 - `POST /api/eval/token` validates strict schemas, creates a fresh isolated synthetic evaluation user and expiring evaluation token, is gated by `EVAL_MODE=true` plus `EVAL_SECRET` in a header, is rate-limited, and is disabled by default. It must not accept arbitrary user IDs or unknown fields.
-- User identity for every cart/order/conversation query and mutation comes from the authenticated session/token context. No tool argument, chat message, or request body may select another user. Ownership failures return generic not-found/invalid errors without revealing cross-user existence.
+- API profile, address, cart, order, and conversation operations derive identity from the session and owner-scope reads/mutations. PostgreSQL integration tests cover cross-user addresses, orders, and conversations. MCP token authentication is still Phase 4 work.
 
-## 5. Backend guardrails — implemented in Phase 2; transport enforcement planned
+## 5. Backend guardrails — Phase 2/3 implemented; MCP transport pending
 
-The domain and PostgreSQL repository rules below are implemented. Authenticated REST/MCP boundary integration remains planned:
+The domain and PostgreSQL repository rules below are implemented and used by REST adapters where applicable. MCP boundary integration remains planned:
 
 - **Restaurant availability:** a closed restaurant cannot receive orders; re-check inside the placement transaction.
 - **Diet/Jain:** vegetarian, eggetarian, Jain, and non-vegetarian rules are enforced on search/menu results, add-to-cart, preview, and placement.
@@ -69,19 +67,20 @@ The domain and PostgreSQL repository rules below are implemented. Authenticated 
 - Adversarial tests cover the eight malicious dataset descriptions, malicious notes/names, direct instruction-override prompts, and tool-argument injection.
 - The domain layer must reject unsafe actions even when the model is fully compromised.
 
-## 7. Abuse controls and production hardening — planned/partially implemented
+## 7. Abuse controls and production hardening — partially implemented
 
-- Separate rate limits for auth, evaluation token creation, MCP requests, catalogue reads, cart mutations, previews, and placements. Local/in-memory limits are insufficient for multi-instance production; use a shared store there.
+- Auth and evaluation routes have dedicated limits, and the API has a global in-memory limit. MCP-specific limits and a shared store for multi-instance production remain future work.
 - HTTPS-only deployment, HSTS, secure headers, strict CORS/origin checks, request body/time limits, MCP origin/host validation per SDK guidance, and minimum-privilege database credentials.
 - Request/correlation IDs and structured logs with latency and error codes. Never log raw bearer tokens, cookies, passwords, confirmation secrets, or sensitive raw request bodies.
 - Error responses hide stack traces, SQL, and cross-user resource existence; health routes expose minimal status.
 - Dependency lockfile, dependency audit, and pinned runtime versions in CI.
 - No deployment, paid service creation, or public repository publication without explicit authorization.
 
-## 8. Residual risks after Phase 2
+## 8. Residual risks after Phase 3
 
-- No authentication, REST commerce endpoints, MCP tools, rate limiting, evaluation endpoint, agent, or commerce UI exists yet; the services expose their Phase 1 health/readiness foundations only.
+- MCP tools/Bearer authentication, the agent, and commerce UI do not exist yet. REST deliberately has no order-placement endpoint.
 - Service health endpoints are unauthenticated by design and expose only service status/version.
 - The MCP service exposes no tools yet and does not implement Bearer authentication yet; do not expose it as a commerce endpoint until Phase 4 is complete.
+- Session cookies are marked Secure in production; deployment must use HTTPS. Rate limiting is process-local and is not suitable as the only control for a multi-instance deployment.
 - Environment files and Docker volumes are local development artifacts and must not be committed or reused as production credentials.
 - `npm audit` currently reports high-severity advisories in Prisma CLI/config transitive dependencies (`effect` and `mysql2`) for the current Prisma 7.10.1 toolchain. These affect development/migration tooling rather than the PostgreSQL runtime adapter; monitor and upgrade when a compatible fixed release is available.

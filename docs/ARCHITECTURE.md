@@ -1,8 +1,8 @@
 # Twiggy Genie — Architecture
 
-**Phase:** 0 — design proposal  
+**Phase:** 3 complete; Phase 4 MCP server pending approval
 **Date:** 2026-12-23  
-**Status:** proposed; no frontend, backend, database migration, MCP server, or agent code has been implemented yet  
+**Status:** Phase 3 authentication and REST API are implemented. MCP server, agent, and commerce UI remain unimplemented.
 **Companions:** `docs/DATA_DICTIONARY.md`, `docs/DEVELOPMENT_PLAN.md`
 
 ## 1. Scope and design constraints

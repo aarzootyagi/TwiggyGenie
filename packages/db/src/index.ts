@@ -1,4 +1,6 @@
 export { createPrismaClient, type PrismaClient } from './client.js';
+export { Prisma } from './generated/prisma/client.js';
+export type { Allergen, Diet } from './generated/prisma/client.js';
 export {
   DATASET_ARCHIVE_SHA256,
   DATASET_SOURCE_URL,

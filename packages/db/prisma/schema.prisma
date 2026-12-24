@@ -299,6 +299,7 @@ model ApiToken {
   userId     String    @db.Uuid
   tokenHash  String    @unique @db.VarChar(64)
   kind       TokenKind
+  tokenName  String?   @db.VarChar(64)
   scopes     String[]  @default([])
   expiresAt  DateTime? @db.Timestamptz(3)
   revokedAt  DateTime? @db.Timestamptz(3)
