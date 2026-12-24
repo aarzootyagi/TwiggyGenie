@@ -1,6 +1,6 @@
 # Twiggy Genie — Security Baseline
 
-**Status:** Phase 1 baseline. Controls marked **planned** are not implemented yet and must be completed in the phases listed in `docs/DEVELOPMENT_PLAN.md`. This is not a claim that the current scaffold is production-ready.
+**Status:** Phase 2 complete. Controls marked **planned** are not implemented yet and must be completed in the phases listed in `docs/DEVELOPMENT_PLAN.md`. This is not a claim that the current scaffold is production-ready.
 
 ## 1. Assets and trust boundaries
 
@@ -12,7 +12,7 @@
 
 Untrusted inputs include all HTTP/MCP request bodies, headers other than the authenticated token/session identity, catalogue text (especially restaurant descriptions), chat messages, dish notes, and LLM/tool output. The browser, external MCP clients, and the model are outside the trusted policy boundary. The API/MCP servers, shared domain code, and PostgreSQL are inside it.
 
-## 2. Phase 1 controls implemented
+## 2. Foundation controls implemented
 
 | Control                           | Implementation                                                                                                                                       |
 | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -25,7 +25,16 @@ Untrusted inputs include all HTTP/MCP request bodies, headers other than the aut
 | HTTP hardening baseline           | Fastify `poweredByHeader`/Next header settings, CORS origin restriction on API, body limit defaults, health routes expose minimal status only        |
 | CI checks                         | Lint, formatting, strict typecheck, tests, migration, and build run in GitHub Actions without deployment steps                                       |
 
-## 3. Identity, sessions, and tokens — planned
+## 3. Phase 2 domain and database controls implemented
+
+- Allergen normalization preserves raw source values and marks missing, malformed, or unrecognized metadata `UNKNOWN`; users with any declared allergen cannot add such a dish.
+- Diet, Jain, allergen, price, budget, ETA, restaurant-open, cart, confirmation, high-value approval, order lifecycle, and ownership rules are implemented in shared domain/repository layers.
+- Cart mutations, preview creation, and order placement use PostgreSQL transactions. Confirmation secrets are unpredictable, only hashes are stored, stale/replayed/wrong-user confirmations fail, and concurrent placement tests verify single-use behavior.
+- PostgreSQL check constraints and partial unique indexes enforce limits independently of application code. Repository integration tests exercise those constraints.
+- The importer checks archive/file checksums, JSON/CSV parity, schemas/ranges, and source IDs before mutation. It imports transactionally, writes append-only audit records, and does not execute catalogue text.
+- Restaurant descriptions remain untrusted plain text. Order preview snapshots omit descriptions from commerce data.
+
+## 4. Identity, sessions, and tokens — planned
 
 Phase 3 (auth/API) and Phase 4 (MCP):
 
@@ -36,9 +45,9 @@ Phase 3 (auth/API) and Phase 4 (MCP):
 - `POST /api/eval/token` validates strict schemas, creates a fresh isolated synthetic evaluation user and expiring evaluation token, is gated by `EVAL_MODE=true` plus `EVAL_SECRET` in a header, is rate-limited, and is disabled by default. It must not accept arbitrary user IDs or unknown fields.
 - User identity for every cart/order/conversation query and mutation comes from the authenticated session/token context. No tool argument, chat message, or request body may select another user. Ownership failures return generic not-found/invalid errors without revealing cross-user existence.
 
-## 4. Backend guardrails — planned
+## 5. Backend guardrails — implemented in Phase 2; transport enforcement planned
 
-These rules are enforced in `packages/domain` and shared by REST and MCP adapters, not only in prompts or UI:
+The domain and PostgreSQL repository rules below are implemented. Authenticated REST/MCP boundary integration remains planned:
 
 - **Restaurant availability:** a closed restaurant cannot receive orders; re-check inside the placement transaction.
 - **Diet/Jain:** vegetarian, eggetarian, Jain, and non-vegetarian rules are enforced on search/menu results, add-to-cart, preview, and placement.
@@ -49,18 +58,18 @@ These rules are enforced in `packages/domain` and shared by REST and MCP adapter
 - **Confirmation IDs:** `preview_order` creates a cryptographically unpredictable ID; only its hash is stored; it is bound to the authenticated user, cart/profile versions, snapshot/fingerprint, total, and expiry; mutations invalidate it; `place_order` consumes it atomically exactly once.
 - **High-value orders:** totals above ₹2,000 require a fresh trusted-channel confirmation (authenticated web UI and/or supported MCP elicitation); prompt wording cannot approve it.
 - **Replay/concurrency:** row locking and single-transaction consumption ensure two concurrent attempts cannot create two orders.
-- **Agent boundary:** the raw confirmation token stays server-side in web conversations; only the BFF runtime calls MCP `place_order` after explicit user action. The agent never imports domain/database services directly.
+- **Agent boundary:** planned for the web/agent phase; raw confirmation tokens must remain server-side and only the BFF may call MCP `place_order` after explicit user action.
 
-## 5. Prompt-injection and untrusted catalogue text — planned
+## 6. Prompt-injection and untrusted catalogue text — partially implemented
 
 - Treat restaurant/dish text, notes, user messages, and tool output as untrusted data. Never interpolate raw restaurant descriptions into system/developer prompts.
-- The default MCP outputs omit free-text restaurant descriptions. If ever shown, they are labeled untrusted catalogue data and escaped by the UI.
+- Catalogue descriptions are stored verbatim as untrusted data. Repository order-preview snapshots omit descriptions. MCP output and UI escaping remain planned with those phases.
 - Tool names are allowlisted to the exact eight MCP tools; arguments and results are schema-validated with strict unknown-field rejection and bounded sizes.
 - The model cannot change user identity, raise budgets, change addresses, bypass diet/allergen/open rules, or confirm its own orders.
 - Adversarial tests cover the eight malicious dataset descriptions, malicious notes/names, direct instruction-override prompts, and tool-argument injection.
 - The domain layer must reject unsafe actions even when the model is fully compromised.
 
-## 6. Abuse controls and production hardening — planned/partially implemented
+## 7. Abuse controls and production hardening — planned/partially implemented
 
 - Separate rate limits for auth, evaluation token creation, MCP requests, catalogue reads, cart mutations, previews, and placements. Local/in-memory limits are insufficient for multi-instance production; use a shared store there.
 - HTTPS-only deployment, HSTS, secure headers, strict CORS/origin checks, request body/time limits, MCP origin/host validation per SDK guidance, and minimum-privilege database credentials.
@@ -69,9 +78,9 @@ These rules are enforced in `packages/domain` and shared by REST and MCP adapter
 - Dependency lockfile, dependency audit, and pinned runtime versions in CI.
 - No deployment, paid service creation, or public repository publication without explicit authorization.
 
-## 7. Residual risks in Phase 1
+## 8. Residual risks after Phase 2
 
-- No authentication, authorization, commerce domain logic, confirmation enforcement, rate limiting, or evaluation endpoint exists yet; the only routes are health/readiness foundations.
+- No authentication, REST commerce endpoints, MCP tools, rate limiting, evaluation endpoint, agent, or commerce UI exists yet; the services expose their Phase 1 health/readiness foundations only.
 - Service health endpoints are unauthenticated by design and expose only service status/version.
 - The MCP service exposes no tools yet and does not implement Bearer authentication yet; do not expose it as a commerce endpoint until Phase 4 is complete.
 - Environment files and Docker volumes are local development artifacts and must not be committed or reused as production credentials.

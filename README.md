@@ -2,16 +2,16 @@
 
 Twiggy Genie is a food-ordering system made of three services on one shared TypeScript domain core:
 
-| Workspace                            | Service                                                      | Phase 1 status                               |
+| Workspace                            | Service                                                      | Current status                               |
 | ------------------------------------ | ------------------------------------------------------------ | -------------------------------------------- |
 | `apps/web` (`@twiggy/web`)           | Next.js App Router web app                                   | Health route and foundation page only        |
 | `apps/api` (`@twiggy/api`)           | Fastify commerce API                                         | Health and database-readiness routes only    |
 | `apps/mcp` (`@twiggy/mcp`)           | Node.js MCP server                                           | Health route and MCP transport scaffold only |
 | `packages/config` (`@twiggy/config`) | Environment validation, structured logger, clock abstraction | Implemented with tests                       |
-| `packages/domain` (`@twiggy/domain`) | Shared domain error contract                                 | Error codes and `DomainError` only           |
-| `packages/db` (`@twiggy/db`)         | Prisma client, migrations, PostgreSQL baseline               | Baseline migration and connectivity test     |
+| `packages/domain` (`@twiggy/domain`) | Shared commerce policies, schemas, and repository contracts  | Phase 2 complete; unit tested                |
+| `packages/db` (`@twiggy/db`)         | Prisma schema, import pipeline, and PostgreSQL repositories  | Phase 2 complete; integration tested         |
 
-**Current phase:** Phase 1 — Foundation. No authentication, catalogue import, carts, previews, orders, MCP tools, agent logic, or commerce UI have been implemented yet. See [`docs/DEVELOPMENT_PLAN.md`](docs/DEVELOPMENT_PLAN.md) for the approved phase sequence and [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the target design.
+**Current phase:** Phase 2 — Data import and commerce domain is complete. Auth, REST commerce routes, MCP tools, agent logic, and commerce UI have not been implemented. Phase 3 requires explicit approval. See [`docs/DEVELOPMENT_PLAN.md`](docs/DEVELOPMENT_PLAN.md) and [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ## Stack
 
@@ -124,7 +124,15 @@ npm test
 npm run build
 ```
 
-`npm test` runs Vitest unit tests and the PostgreSQL connectivity test. The database test requires `docker compose up -d db` and `npm run db:migrate:test` first.
+`npm test` runs domain unit tests and PostgreSQL integration tests, including importer and repository flows. It requires PostgreSQL and migrated test tables: start the database and run `npm run db:migrate:test` first. Test integration suites reset the dedicated test database tables.
+
+Import or refresh the catalogue:
+
+```bash
+npm run db:import
+```
+
+The importer uses the verified local archive/extracted data under ignored `data/source/`. If absent, it downloads the pinned archive, checks its SHA-256 before storing it, then validates file checksums and JSON/CSV parity. It does not modify the source files. The import is transactional and repeatable; each successful run appends an audit record.
 
 Create a new Prisma migration after schema changes:
 
@@ -134,7 +142,7 @@ npm run db:migrate:dev -- --name <migration_name>
 
 ## Dataset
 
-The supplied dataset is downloaded locally under `data/source/` and is intentionally ignored by Git because the archive has no license file. Source details, checksums, normalization rules, and the planned import contract are recorded in [`docs/DATA_DICTIONARY.md`](docs/DATA_DICTIONARY.md). Catalogue import begins in Phase 2 and has not been implemented in Phase 1.
+The supplied dataset is kept under `data/source/` and intentionally ignored by Git because the archive has no license file. Phase 2 verified/imported 120 restaurants and 3,000 dishes (25 per restaurant) with 3,133 declared allergen links. The pinned archive SHA-256 is checked before import. See [`docs/DATA_DICTIONARY.md`](docs/DATA_DICTIONARY.md) for provenance, checksums, mappings, and conservative allergen handling.
 
 ## External contract status
 

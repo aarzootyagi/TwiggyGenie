@@ -1,9 +1,10 @@
 # Twiggy Genie — Data Dictionary
 
-**Phase:** 0 — Repository and dataset reconnaissance  
+**Phase:** 2 — Import and commerce domain complete
+
 **Inspected:** 2026-12-23  
 **Dataset version:** `twiggy_genie_v1` (as named by the source README)  
-**Status:** design reference; no application code has been written yet
+**Status:** source inventory and implemented import contract
 
 ## 1. Provenance and inventory
 
@@ -16,7 +17,7 @@
 | Extracted directory | `data/source/twiggy_genie_v1/`                                                     |
 | Download date       | 2026-12-23                                                                         |
 
-The archive was downloaded from the URL supplied in `AGENTS.md`, extracted without modifying any source file, and inspected as delivered. The dataset has no explicit license file in the archive, so the source files should not be committed to a public repository unless licensing is confirmed. The planned importer will fetch and verify the archive by checksum.
+The archive was downloaded from the URL supplied in `AGENTS.md`, extracted without modifying any source file, and inspected as delivered. The dataset has no explicit license file in the archive, so the source files should not be committed to a public repository unless licensing is confirmed. The Phase 2 importer fetches and verifies the archive by checksum when no local copy exists; source files remain ignored.
 
 | File               |         Records | Uncompressed bytes | SHA-256                                                            |
 | ------------------ | --------------: | -----------------: | ------------------------------------------------------------------ |
@@ -307,21 +308,25 @@ These are facts about the dataset, not predictions of future results. They must 
 - `allergens=[]` is a declaration of no allergens in the source, not proof of an allergen-free kitchen. UI wording and API docs must not promise allergen-free food.
 - The LLM should never be the authority for allergen, diet, budget, ETA, open-status, ownership, or confirmation decisions. Those are pure backend policies over these fields.
 
-## 6. Proposed import and validation contract
+## 6. Implemented import and validation contract
 
-The Phase 2 importer should:
+The Phase 2 importer:
 
-1. Obtain the archive (or use a local copy), verify the SHA-256 above, extract into a temporary directory, and fail closed on checksum mismatch.
-2. Parse JSON and CSV; assert 120 restaurants and 3,000 dishes, contiguous ID ranges, 25 dishes per restaurant, valid foreign keys, and zero JSON/CSV mismatches.
-3. Validate every field type, enum, range, and coordinate; validate `open_hours` format including overnight ranges.
-4. Normalise allergens to the seven canonical tokens. Mark a dish `UNKNOWN` if the allergen field is missing/malformed/unrecognised; never drop an unknown token silently.
-5. Persist source IDs unchanged (`R###`, `D####`), convert rupees to integer paise, ratings to fixed decimal, and coordinates to fixed decimal.
-6. Seed six `City` rows with the centroids in §2.2.
-7. Write an import audit record (counts, checksum, warnings, unknown-metadata count) and be safe to re-run (idempotent upsert or replace within a transaction).
-8. Never execute or interpret descriptions. Import them only as text.
-9. Load `intents.json` separately for the evaluation harness; intents are test fixtures, not production catalogue data.
+1. Obtains the archive (or uses a local copy), verifies the SHA-256 above, extracts into a temporary directory, and fails closed on checksum mismatch.
+2. Parses JSON and CSV; asserts 120 restaurants and 3,000 dishes, contiguous ID ranges, 25 dishes per restaurant, valid foreign keys, and zero JSON/CSV mismatches.
+3. Validates every field type, enum, range, and coordinate; validates `open_hours` format including overnight ranges.
+4. Normalizes allergens to the seven canonical tokens. Marks a dish `UNKNOWN` if the allergen field is missing/malformed/unrecognized; never drops an unknown token silently.
+5. Persists source IDs unchanged (`R###`, `D####`), converts rupees to integer paise, ratings to fixed decimal, and coordinates to fixed decimal.
+6. Seeds six `City` rows with the centroids in §2.2.
+7. Writes an import audit record (counts, checksum, warnings, unknown-metadata count) and is safe to re-run (idempotent upsert/replace within a transaction).
+8. Never executes or interprets descriptions. Imports them only as text.
+9. Leaves `intents.json` for the future evaluation harness; intents are not production catalogue data.
 
-## 7. Planned target tables touched by this data
+### 6.1 Phase 2 observed verification
+
+The pinned archive SHA-256 matched `c05d33d4d9099778d618b759b38c6c995690047e83b50cb12ba56ad35ce5c68f`. A successful local import reported 6 cities, 120 restaurants, 3,000 dishes, 3,133 dish-allergen links, 3,000 `KNOWN` dishes, 0 `UNKNOWN` dishes, and 0 warnings. Integration tests additionally exercise malformed allergen metadata and checksum/parity/completeness failures using synthetic fixtures; source files were not changed.
+
+## 7. Target tables touched by this data
 
 Full database design is in `docs/ARCHITECTURE.md`. The source-to-target mapping relevant to the dataset is:
 

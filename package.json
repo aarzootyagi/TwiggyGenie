@@ -2,7 +2,7 @@
   "name": "twiggy-genie",
   "version": "0.1.0",
   "private": true,
-  "description": "Twiggy Genie — commerce API, MCP server, and Genie web app",
+  "description": "Twiggy Genie \u2014 commerce API, MCP server, and Genie web app",
   "license": "UNLICENSED",
   "type": "module",
   "engines": {
@@ -30,7 +30,8 @@
     "db:generate": "npm run generate -w @twiggy/db",
     "db:migrate": "npm run migrate:deploy -w @twiggy/db",
     "db:migrate:dev": "npm run migrate:dev -w @twiggy/db",
-    "db:migrate:test": "npm run migrate:test -w @twiggy/db"
+    "db:migrate:test": "npm run migrate:test -w @twiggy/db",
+    "db:import": "npm run import:dataset -w @twiggy/db"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

@@ -19,12 +19,14 @@
     "migrate:deploy": "prisma migrate deploy",
     "migrate:test": "node scripts/with-test-database.mjs migrate deploy",
     "build": "tsc -p tsconfig.build.json",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "import:dataset": "npm run build && node dist/import/cli.js"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
-    "dotenv": "18.0.10"
+    "dotenv": "18.0.10",
+    "@twiggy/domain": "0.1.0"
   },
   "devDependencies": {
     "prisma": "7.10.1"

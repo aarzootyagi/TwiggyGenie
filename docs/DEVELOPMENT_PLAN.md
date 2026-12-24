@@ -1,8 +1,9 @@
 # Twiggy Genie — Development Plan
 
-**Phase:** 0 complete; awaiting approval before Phase 1  
+**Phase:** 2 complete; awaiting approval before Phase 3
+
 **Date:** 2026-12-23  
-**Status:** plan only — no frontend, backend, database migration, MCP server, agent, or UI code has been written
+**Status:** Phase 2 is implemented and validated. Phase 3 auth/API work has not started.
 
 Related documents: `docs/ARCHITECTURE.md` (system design and decisions), `docs/DATA_DICTIONARY.md` (source inspection and normalization).
 
@@ -54,9 +55,9 @@ Full detail is in `docs/DATA_DICTIONARY.md` and `docs/ARCHITECTURE.md`.
 
 | Phase | Name                       | Primary outcome                                                      | Exit gate                                                                                      |
 | ----- | -------------------------- | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| 0     | Reconnaissance and design  | Verified data understanding; architecture and plan docs              | **Current gate: user approval**                                                                |
-| 1     | Foundation                 | Runnable monorepo, tooling, PostgreSQL, Prisma baseline, CI          | Clean install/lint/typecheck/test/build; database starts; no app features yet                  |
-| 2     | Import and commerce domain | Dataset imported; pure domain/policy implemented and tested          | 120/3,000 counts; all domain guardrail tests pass                                              |
+| 0     | Reconnaissance and design  | Verified data understanding; architecture and plan docs              | Complete                                                                                       |
+| 1     | Foundation                 | Runnable monorepo, tooling, PostgreSQL, Prisma baseline, CI          | Complete                                                                                       |
+| 2     | Import and commerce domain | Dataset imported; pure domain/policy implemented and tested          | Complete; see Phase 2 completion evidence below                                                |
 | 3     | Auth and REST API          | Signup/login/sessions/profiles, REST commerce, eval token            | API integration/ownership/validation tests pass                                                |
 | 4     | MCP server                 | Eight exact tools over Streamable HTTP at `/mcp`, Bearer-scoped      | Protocol, ownership, replay, concurrency, high-value tests pass; Inspector + real-client check |
 | 5     | Genie agent                | Tool-calling loop over real MCP, state, streaming, guards            | Multi-turn, clarification, injection, confirmation tests pass with deterministic provider      |
@@ -121,6 +122,17 @@ Phases are sequential because each builds on the previous exit gate. Phases 4–
 **Exit gate:** import reports 120 restaurants and 3,000 dishes with 25 each and zero unexpected warnings; lint/typecheck/tests pass; acceptance criteria 1, 5–11 (domain/import portions), 16–17 (domain), 19 are covered by passing tests. No HTTP/MCP/UI code required yet.
 
 **Dependencies:** Phase 1. Dataset must be available (network or cached verified archive).
+
+#### Phase 2 completion record
+
+- Prisma schema and migrations cover the architecture's catalogue, user/profile/address/token, cart, confirmation/order/simulator, and conversation/tool-trace models. PostgreSQL check constraints and partial unique indexes are included in migrations.
+- The importer verifies the pinned archive and source-file checksums, parses JSON and CSV with parity checks, normalizes source fields, preserves raw allergen metadata, and writes catalogue rows plus append-only import audit rows transactionally.
+- The importer has a verified-download path: when neither the local archive nor extracted source is present, it fetches the archive, checks the pinned SHA-256, and stores it only after verification. `data/source/` remains ignored and unmodified.
+- Domain policy, DTO schemas, and repository interfaces are implemented. PostgreSQL repositories cover catalogue/profile context, cart mutation, preview/high-value approval, order placement, simulation tracking, and cancellation.
+- Evidence: importer integration tests verify exact counts/IDs, allergen `UNKNOWN` behavior and repair, checksum/parity/completeness failures, idempotency, stale-row pruning, and audit history. Repository integration tests cover ownership, policy enforcement, rollback, confirmation replay/staleness, high-value approval, simulator transitions, cancellation, concurrency, and schema constraints.
+- Final local validation: `npm run lint`, `npm run typecheck`, `npm run format:check`, `npm test`, and `npm run build` passed. The test suite reports 96 passing tests. A clean temporary PostgreSQL database accepted all three migrations.
+- Verified local import: 6 cities, 120 restaurants, 3,000 dishes (25 per restaurant), 3,133 dish-allergen links, 3,000 known allergen records, 0 unknown records, 0 warnings, and verified source archive checksum.
+- Phase 3 remains out of scope and has not been started. The HTTP/MCP/UI foundations remain as established in Phase 1.
 
 ### Phase 3 — Auth and REST API
 
@@ -349,10 +361,9 @@ A phase is complete only when:
 
 ## 8. Approval gate
 
-Phase 0 is complete. The next phase is **Phase 1 — Foundation**, and it will not start until the user approves:
+Phase 2 is complete. The next phase is **Phase 3 — Auth and REST API**, and it will not start until the user approves:
 
-1. the architecture and data dictionary in `docs/ARCHITECTURE.md` and `docs/DATA_DICTIONARY.md`;
-2. the key decisions listed in `docs/ARCHITECTURE.md` §15, especially zero modeled fees, hard profile budget, `is_open` as authoritative, and the eight-tool cart-edit semantics;
-3. the dedicated Git repository boundary for `TwiggyGenie/` so unrelated Desktop files are never included.
+1. the completed Phase 2 implementation and verification summary;
+2. the Phase 3 scope in `docs/DEVELOPMENT_PLAN.md` and the existing architecture contracts.
 
-No application code has been generated. Awaiting approval to proceed.
+Do not begin Phase 3 until explicit approval.

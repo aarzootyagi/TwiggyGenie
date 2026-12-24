@@ -16,5 +16,8 @@ export default defineConfig({
     include: ['packages/*/src/**/*.test.ts', 'apps/*/src/**/*.test.ts'],
     exclude: ['**/node_modules/**', '**/dist/**', '**/.next/**'],
     testTimeout: 15_000,
+    // Integration suites share one PostgreSQL test database and reset tables
+    // between tests, so test files must not run concurrently.
+    fileParallelism: false,
   },
 });
