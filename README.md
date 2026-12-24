@@ -11,7 +11,7 @@ Twiggy Genie is a food-ordering system made of three services on one shared Type
 | `packages/domain` (`@twiggy/domain`) | Shared commerce policies, schemas, and repository contracts  | Phase 2 complete; unit tested                                 |
 | `packages/db` (`@twiggy/db`)         | Prisma schema, import pipeline, and PostgreSQL repositories  | Phase 2 complete; integration tested                          |
 
-**Current phase:** Phase 5 implementation and deterministic verification are complete; Phase 6 awaits approval. The authenticated web BFF uses a configurable OpenAI-compatible LLM and the official MCP SDK; the model cannot access order placement, and preview confirmation IDs stay encrypted in owner-scoped server-side state. Live-provider execution is not verified or required for deterministic Phase 5 acceptance because no provider/model/key is configured. Deterministic test-provider results are not live-model results. See [`docs/DEVELOPMENT_PLAN.md`](docs/DEVELOPMENT_PLAN.md) and [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+**Current phase:** Phase 6 implementation and deterministic real-service browser verification are complete; Phase 7 awaits approval. The authenticated web BFF uses a configurable OpenAI-compatible LLM and the official MCP SDK; the model cannot access order placement, and preview confirmation IDs stay encrypted in owner-scoped server-side state. Live-provider execution is not verified or required for deterministic acceptance because no provider/model/key is configured. The E2E suite uses a scripted test-only model with real API, authenticated MCP, and PostgreSQL services; this is not live-model execution. See [`docs/DEVELOPMENT_PLAN.md`](docs/DEVELOPMENT_PLAN.md) and [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ## Stack
 
@@ -130,7 +130,7 @@ npm run test:e2e
 npm run build
 ```
 
-`npm test` runs domain, API, MCP, agent, and PostgreSQL integration tests, including the deterministic scripted-agent flow against real API + authenticated MCP + PostgreSQL. It requires PostgreSQL and migrated test tables: start the database and run `npm run db:migrate:test` first. Integration suites reset the dedicated test database tables; do not point `TEST_DATABASE_URL` at a database containing user data. `npm run test:e2e` runs Playwright browser tests for normal and high-value confirmation UI. Those browser tests use deterministic mocked HTTP/SSE endpoints and do not claim full browser-to-database coverage or live-model execution.
+`npm test` runs domain, API, MCP, agent, and PostgreSQL integration tests, including the deterministic scripted-agent flow against real API + authenticated MCP + PostgreSQL. It requires PostgreSQL and migrated test tables: start the database and run `npm run db:migrate:test` first. Integration suites reset the dedicated test database tables; do not point `TEST_DATABASE_URL` at a database containing user data. `npm run test:e2e` first builds shared packages, then starts isolated API, MCP, and Next.js development servers on ports 4102, 4103, and 3100. Playwright verifies browser-to-PostgreSQL signup/login, search/menu/cart edits, preview/confirmation, high-value approval, tracking/cancellation, policy restrictions, session loading, and profile-dialog accessibility. The E2E global setup resets and seeds only `TEST_DATABASE_URL`; the config refuses any database other than the local `twiggy_genie_test`. This suite uses a deterministic scripted model and real API/MCP/PostgreSQL services, not mocked API/SSE and not a live model. It also requires the test database migration (`npm run db:migrate:test`) and Playwright Chromium to be installed.
 
 Import or refresh the catalogue:
 
@@ -177,7 +177,9 @@ The supplied dataset is kept under `data/source/` and intentionally ignored by G
 
 - The server-only live adapter supports an OpenAI-compatible Chat Completions endpoint configured through `LLM_PROVIDER`, `LLM_MODEL`, and `LLM_API_KEY`; no credentials are bundled. Local tests use deterministic callbacks and do not exercise or represent a live model. The larger intent-dataset evaluation harness remains planned for Phase 7.
 
-Phase 5 validation observed on 2026-12-24: 133 tests passed across 23 files, including API + MCP + PostgreSQL deterministic agent integration; 2 Playwright UI confirmation tests passed; lint, typecheck, format check, and production build passed. PostgreSQL integration tests use the dedicated local test database. No live-model run or production deployment is claimed.
+Phase 5 validation observed on 2026-12-24: 133 tests passed across 23 files, including API + MCP + PostgreSQL deterministic agent integration; 2 mocked Playwright UI confirmation tests passed; lint, typecheck, format check, and production build passed.
+
+Phase 6 validation observed on 2026-12-24: 5 Playwright browser E2E tests passed against the dedicated local PostgreSQL test database, real API, and authenticated MCP service. Coverage includes signup/login/session handling, search and menu, multi-turn quantity edit and dish replacement, pre-placement preview, confirmed order placement, high-value approval, tracking/cancellation, diet/allergen/budget blocking, and keyboard/focus/dialog accessibility checked with axe-core. The test provider is scripted and test-only; no live-model execution or deployment is claimed. The E2E setup resets only the explicitly guarded local `twiggy_genie_test` database. See [`docs/DEVELOPMENT_PLAN.md`](docs/DEVELOPMENT_PLAN.md) for the phase record.
 
 ## Security
 

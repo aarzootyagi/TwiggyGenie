@@ -1,9 +1,9 @@
 # Twiggy Genie — Development Plan
 
-**Phase:** Phase 5 implementation and deterministic verification complete; Phase 6 awaits approval
+**Phase:** Phase 6 implementation and deterministic real-service verification complete; Phase 7 awaits approval
 
 **Date:** 2026-12-24
-**Status:** Phases 2–5 are implemented and locally validated with deterministic tests. Phase 5 now includes a configurable OpenAI-compatible provider adapter and bounded MCP-backed tool loop. No live-provider execution is claimed or required for deterministic Phase 5 acceptance; the provider remains unconfigured, so live-model quality and behavior are unverified.
+**Status:** Phases 2–6 are implemented and locally validated with deterministic tests. Phase 5 includes a configurable OpenAI-compatible provider adapter and bounded MCP-backed tool loop. Phase 6 browser tests run against real API, authenticated MCP, and PostgreSQL services with a scripted test-only provider. No live-provider execution is claimed or required for deterministic acceptance; the provider remains unconfigured, so live-model quality and behavior are unverified.
 
 Related documents: `docs/ARCHITECTURE.md` (system design and decisions), `docs/DATA_DICTIONARY.md` (source inspection and normalization).
 
@@ -258,6 +258,15 @@ Phases are sequential because each builds on the previous exit gate. Phases 4–
 **Exit gate:** Playwright critical flows pass; UI never places an order without explicit confirmation; acceptance criteria 21–23 end-to-end pass; build/lint/typecheck green.
 
 **Dependencies:** Phase 5.
+
+#### Phase 6 completion record
+
+- Added real-service Playwright orchestration with dedicated API, MCP, and web servers on isolated ports. Startup refuses `TEST_DATABASE_URL` unless it points to the local `twiggy_genie_test` database; global setup resets only that database and imports deterministic synthetic catalogue data.
+- Replaced mocked confirmation-only browser coverage with real browser-to-PostgreSQL signup/login, search/menu, add and multi-turn edit/swap, preview-before-place, confirmation, high-value approval, order tracking/cancellation, dietary/allergen/budget restrictions, and signed-out/loading/session behavior.
+- Added a dev-only scripted model adapter behind `TWIGGY_E2E_MODE`; it is not enabled outside development and E2E configuration, and no paid provider credentials are needed. API and authenticated MCP calls remain real in these browser tests.
+- Improved UI accessibility with modal focus trapping, Escape dismissal/focus restoration, semantic order-tracking regions and timelines, a session loading live status, and axe-core validation of the profile dialog. Fixed BFF forwarding of bodyless `204` responses.
+- Observed validation on 2026-12-24: `npm run test:e2e` passed all 5 browser tests against local PostgreSQL, API, and MCP; `npm test` passed 133 tests across 23 files; `npm run lint`, `npm run typecheck`, `npm run format:check`, and `npm run build` passed. This is deterministic testing, not live-model testing. PostgreSQL emitted the previously observed `pg` client-query deprecation warning; tests passed.
+- Phase 7 has not started and requires separate approval.
 
 ### Phase 7 — Evaluation and hardening
 

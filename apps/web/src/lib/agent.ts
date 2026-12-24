@@ -229,6 +229,143 @@ function asRecord(value: unknown): Record<string, unknown> {
   return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
 }
 
+function e2eScriptEnabled(): boolean {
+  return process.env.NODE_ENV === 'development' && process.env.TWIGGY_E2E_MODE === 'true';
+}
+
+function lastToolResult(messages: ModelMessage[]): Record<string, unknown> | undefined {
+  const last = [...messages].reverse().find((message) => message.role === 'tool');
+  if (typeof last?.content !== 'string') return undefined;
+  try {
+    return asRecord(asRecord(JSON.parse(last.content)).result);
+  } catch {
+    return undefined;
+  }
+}
+
+function lastToolCallName(messages: ModelMessage[]): string | undefined {
+  const call = [...messages]
+    .reverse()
+    .find((message) => message.role === 'assistant' && message.tool_calls?.length)
+    ?.tool_calls?.at(-1);
+  return call?.function.name;
+}
+
+function e2eResponse(messages: ModelMessage[]): Completion {
+  const latestUserMessage = [...messages]
+    .reverse()
+    .find((message) => message.role === 'user')?.content;
+  const userText = typeof latestUserMessage === 'string' ? latestUserMessage.toLowerCase() : '';
+  const prior = lastToolResult(messages);
+  const previousToolName = lastToolCallName(messages);
+  const call = (name: string, args: Record<string, unknown>): Completion => ({
+    toolCalls: [
+      {
+        id: `e2e-${name}`,
+        type: 'function',
+        function: { name, arguments: JSON.stringify(args) },
+      },
+    ],
+  });
+  const reply = (content: string): Completion => ({ content });
+
+  if (/\bpreview\b|\breview (?:my )?order\b/.test(userText)) return call('preview_order', {});
+
+  if (
+    previousToolName === 'add_to_cart' &&
+    (/\bswap\b|\breplace\b|\bmake it two\b|\bquantity\b/.test(userText) ||
+      /\bhigh.value\b|\blarge order\b|\bexpensive order\b/.test(userText))
+  )
+    return reply('I updated your cart. Review it whenever you are ready.');
+
+  if (/\b(?:make it|set it to|change to) two\b|\bquantity\b/.test(userText)) {
+    const items = Array.isArray(prior?.items) ? prior.items.map(asRecord) : [];
+    const first = items[0];
+    if (!first) return call('view_cart', {});
+    return call('add_to_cart', { dishId: first.dishId, quantity: 2 });
+  }
+
+  if (/\bswap\b|\breplace\b/.test(userText)) {
+    if (prior && Array.isArray(prior.dishes)) {
+      const cartResult = [...messages]
+        .reverse()
+        .map((message) => {
+          if (message.role !== 'tool' || typeof message.content !== 'string') return undefined;
+          try {
+            const result = asRecord(asRecord(JSON.parse(message.content)).result);
+            return Array.isArray(result.items) ? result : undefined;
+          } catch {
+            return undefined;
+          }
+        })
+        .find((value) => value !== undefined);
+      const current = Array.isArray(cartResult?.items)
+        ? asRecord(cartResult.items[0]).dishId
+        : undefined;
+      const replacement = prior.dishes
+        .map(asRecord)
+        .find((dish) => dish.id !== current && typeof dish.id === 'string');
+      if (typeof current === 'string' && typeof replacement?.id === 'string') {
+        const item = Array.isArray(cartResult?.items) ? asRecord(cartResult.items[0]) : {};
+        return call('add_to_cart', {
+          dishId: replacement.id,
+          quantity: typeof item.quantity === 'number' ? item.quantity : 1,
+          replaceDishId: current,
+        });
+      }
+      return reply('I could not find a safe replacement on that menu.');
+    }
+    const items = Array.isArray(prior?.items) ? prior.items.map(asRecord) : [];
+    const first = items[0];
+    if (!first) return call('view_cart', {});
+    const replaceDishId = first.dishId;
+    const dishNumber =
+      typeof replaceDishId === 'string' ? Number(replaceDishId.slice(1)) : Number.NaN;
+    const restaurantNumber = Math.floor((dishNumber - 1) / 25) + 1;
+    const restaurantId = `R${String(restaurantNumber).padStart(3, '0')}`;
+    return call('get_menu', { restaurantId, limit: 50 });
+  }
+
+  if (/\bhigh.value\b|\blarge order\b|\bexpensive order\b/.test(userText)) {
+    const items = Array.isArray(prior?.items) ? prior.items.map(asRecord) : [];
+    if (!items.some((item) => item.dishId === 'D0050'))
+      return call('add_to_cart', { dishId: 'D0050', quantity: 14 });
+    return reply('I added the requested items. Review the cart when you are ready.');
+  }
+
+  if (/\btrack\b|\border status\b/.test(userText)) return call('track_order', {});
+
+  if (
+    /\b(?:dinner|meal)\b/.test(userText) &&
+    !/south indian|north indian|chinese|italian/.test(userText)
+  )
+    return reply('Which cuisine would you prefer?');
+
+  if (prior && Array.isArray(prior.restaurants) && prior.restaurants.length > 0) {
+    const firstRestaurant = asRecord(asRecord(prior.restaurants[0]).restaurant);
+    if (typeof firstRestaurant.id === 'string')
+      return call('get_menu', { restaurantId: firstRestaurant.id, limit: 50 });
+  }
+  if (prior && Array.isArray(prior.dishes))
+    return reply('Here is the available menu. Choose an item to add it to your cart.');
+  if (prior && Array.isArray(prior.items))
+    return reply('I checked your cart and applied your requested update.');
+
+  if (/\bfind\b|\bsearch\b|\bshow me\b/.test(userText)) {
+    const cuisine = /south indian/.test(userText)
+      ? 'South Indian'
+      : /north indian/.test(userText)
+        ? 'North Indian'
+        : undefined;
+    return call('search_restaurants', { ...(cuisine ? { cuisine } : {}), limit: 10 });
+  }
+
+  if (/\badd\b|\bmasala dosa\b/.test(userText))
+    return call('add_to_cart', { dishId: 'D0001', quantity: 1 });
+
+  return reply('Tell me what cuisine or dish you would like, and I will check the live menu.');
+}
+
 function toolDefinitions(tools: AgentTool[]) {
   return tools
     .filter((tool) => modelToolNames.has(tool.name as ToolName))
@@ -407,6 +544,7 @@ export async function completeWithConfiguredModel(
   messages: ModelMessage[],
   tools: ReturnType<typeof toolDefinitions>,
 ): Promise<Completion> {
+  if (e2eScriptEnabled()) return e2eResponse(messages);
   const response = await requestCompletion(messages, tools, false);
   let payload: unknown;
   try {
@@ -439,6 +577,11 @@ export async function streamWithConfiguredModel(
   messages: ModelMessage[],
   onDelta: (text: string) => void,
 ): Promise<string> {
+  if (e2eScriptEnabled()) {
+    const text = e2eResponse(messages).content ?? '';
+    for (const chunk of text.match(/.{1,24}/g) ?? []) onDelta(chunk);
+    return text;
+  }
   const response = await requestCompletion(messages, [], true);
   if (!response.body) throw new Error('The language model returned no response stream.');
   const reader = response.body.getReader();

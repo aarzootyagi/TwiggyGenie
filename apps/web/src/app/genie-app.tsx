@@ -127,6 +127,8 @@ export default function GenieApp() {
   });
   const feedRef = useRef<HTMLDivElement>(null);
   const activityCounter = useRef(0);
+  const profileTriggerRef = useRef<HTMLButtonElement>(null);
+  const profileDialogRef = useRef<HTMLElement>(null);
 
   const refreshCart = useCallback(async () => {
     try {
@@ -172,6 +174,41 @@ export default function GenieApp() {
   useEffect(() => {
     void Promise.resolve().then(loadAccount);
   }, [loadAccount]);
+  useEffect(() => {
+    if (!profileOpen) return;
+    const dialog = profileDialogRef.current;
+    const trigger = profileTriggerRef.current;
+    const focusable = () =>
+      Array.from(
+        dialog?.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ) ?? [],
+      ).filter((element) => element.getAttribute('aria-hidden') !== 'true');
+    focusable()[0]?.focus();
+    function keepFocusInside(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setProfileOpen(false);
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const items = focusable();
+      const first = items[0];
+      const last = items.at(-1);
+      if (!first || !last) return;
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+    document.addEventListener('keydown', keepFocusInside);
+    return () => {
+      document.removeEventListener('keydown', keepFocusInside);
+      trigger?.focus();
+    };
+  }, [profileOpen]);
   useEffect(() => {
     if (account) {
       void Promise.resolve().then(refreshCart);
@@ -395,6 +432,22 @@ export default function GenieApp() {
     }
   }
 
+  async function cancelOrder(orderId: string) {
+    setBusy(true);
+    setError('');
+    try {
+      await requestJson('/api/genie/action', {
+        method: 'POST',
+        body: JSON.stringify({ tool: 'cancel_order', arguments: { orderId } }),
+      });
+      await refreshOrders();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Order cancellation failed.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function saveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setProfileSaving(true);
@@ -436,7 +489,9 @@ export default function GenieApp() {
       <main className="auth-shell">
         <div className="auth-card">
           <div className="brand-mark">tg</div>
-          <p className="muted">Loading your secure session…</p>
+          <p className="muted" role="status" aria-live="polite">
+            Loading your secure session…
+          </p>
         </div>
       </main>
     );
@@ -600,43 +655,45 @@ export default function GenieApp() {
         <button className="sidebar-link" onClick={() => setProfileOpen(true)}>
           ⚙ Manage profile
         </button>
-        <div className="side-label order-label">ORDER TRACKING</div>
-        {activeOrder ? (
-          <div className="order-mini">
-            <span className="status-dot" />
-            <div>
-              <b>{activeOrder.status.replaceAll('_', ' ')}</b>
-              <span>
-                {money(activeOrder.totalPaise)} · {activeOrder.id.slice(0, 8)}
-              </span>
-            </div>
-          </div>
-        ) : (
-          <p className="empty-note">Your next meal will show up here.</p>
-        )}
-        {orders
-          .filter((order) =>
-            ['PLACED', 'ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY'].includes(order.status),
-          )
-          .map((order) => (
-            <div className="order-timeline" key={order.id}>
-              <div className="timeline-head">
-                <span>Order timeline</span>
-                <span>{order.status}</span>
+        <section className="sidebar-order-tracking" aria-label="Order tracking">
+          <div className="side-label order-label">ORDER TRACKING</div>
+          {activeOrder ? (
+            <div className="order-mini">
+              <span className="status-dot" />
+              <div>
+                <b>{activeOrder.status.replaceAll('_', ' ')}</b>
+                <span>
+                  {money(activeOrder.totalPaise)} · {activeOrder.id.slice(0, 8)}
+                </span>
               </div>
-              {['PLACED', 'ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED'].map(
-                (status) => (
-                  <div
-                    className={`timeline-step ${order.statusEvents?.some((event) => event.toStatus === status) ? 'reached' : ''}`}
-                    key={status}
-                  >
-                    <i />
-                    {status.replaceAll('_', ' ')}
-                  </div>
-                ),
-              )}
             </div>
-          ))}
+          ) : (
+            <p className="empty-note">Your next meal will show up here.</p>
+          )}
+          {orders
+            .filter((order) =>
+              ['PLACED', 'ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY'].includes(order.status),
+            )
+            .map((order) => (
+              <div className="order-timeline" key={order.id}>
+                <div className="timeline-head">
+                  <span>Order timeline</span>
+                  <span>{order.status}</span>
+                </div>
+                {['PLACED', 'ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED'].map(
+                  (status) => (
+                    <div
+                      className={`timeline-step ${order.statusEvents?.some((event) => event.toStatus === status) ? 'reached' : ''}`}
+                      key={status}
+                    >
+                      <i />
+                      {status.replaceAll('_', ' ')}
+                    </div>
+                  ),
+                )}
+              </div>
+            ))}
+        </section>
         <div className="sidebar-bottom">
           <span>Made for your cravings.</span>
           <button onClick={logout}>Sign out</button>
@@ -649,7 +706,11 @@ export default function GenieApp() {
             <span className="live-dot" /> YOUR FOOD, FIGURED OUT
           </div>
           <div className="top-actions">
-            <button onClick={() => setProfileOpen(true)} aria-label="Open profile">
+            <button
+              ref={profileTriggerRef}
+              onClick={() => setProfileOpen(true)}
+              aria-label={`Open profile for ${account.profile.name}`}
+            >
               ☻ <span>{account.profile.name}</span>
             </button>
           </div>
@@ -977,20 +1038,72 @@ export default function GenieApp() {
                 Your preferences are applied automatically to every search.
               </div>
             )}
-            {orders.length > 0 && (
-              <div className="recent-orders">
-                <div className="recent-heading">RECENT ORDERS</div>
-                {orders.slice(0, 3).map((order) => (
-                  <div className="recent-order" key={order.id}>
-                    <span className={`order-badge ${order.status.toLowerCase()}`}>
-                      {order.status.replaceAll('_', ' ')}
-                    </span>
-                    <b>{money(order.totalPaise)}</b>
-                    <span>{new Date(order.placedAt).toLocaleDateString()}</span>
-                  </div>
-                ))}
+            <section
+              className="recent-orders"
+              aria-label="Order tracking"
+              aria-labelledby="recent-orders-title"
+            >
+              <div className="recent-heading-row">
+                <h3 id="recent-orders-title" className="recent-heading">
+                  RECENT ORDERS
+                </h3>
+                <button
+                  className="text-button"
+                  type="button"
+                  onClick={() => void refreshOrders()}
+                  aria-label="Refresh order tracking"
+                >
+                  Refresh
+                </button>
               </div>
-            )}
+              {orders.length === 0 ? (
+                <p className="muted" role="status">
+                  No recent orders.
+                </p>
+              ) : (
+                orders.slice(0, 3).map((order) => (
+                  <article className="recent-order" key={order.id}>
+                    <div className="recent-order-summary">
+                      <span className={`order-badge ${order.status.toLowerCase()}`}>
+                        {order.status.replaceAll('_', ' ')}
+                      </span>
+                      <b>{money(order.totalPaise)}</b>
+                      <time dateTime={order.placedAt}>
+                        {new Date(order.placedAt).toLocaleDateString()}
+                      </time>
+                    </div>
+                    {order.statusEvents && order.statusEvents.length > 0 && (
+                      <ol
+                        className="order-events"
+                        aria-label={`Status history for order ${order.id}`}
+                      >
+                        {order.statusEvents.map((statusEvent, index) => (
+                          <li key={`${statusEvent.toStatus}-${statusEvent.occurredAt}-${index}`}>
+                            <span>{statusEvent.toStatus.replaceAll('_', ' ')}</span>
+                            <time dateTime={statusEvent.occurredAt}>
+                              {new Date(statusEvent.occurredAt).toLocaleTimeString([], {
+                                hour: 'numeric',
+                                minute: '2-digit',
+                              })}
+                            </time>
+                          </li>
+                        ))}
+                      </ol>
+                    )}
+                    {['PLACED', 'ACCEPTED'].includes(order.status) && (
+                      <button
+                        type="button"
+                        className="text-button"
+                        disabled={busy}
+                        onClick={() => void cancelOrder(order.id)}
+                      >
+                        Cancel order
+                      </button>
+                    )}
+                  </article>
+                ))
+              )}
+            </section>
           </aside>
         </div>
       </section>
@@ -1008,6 +1121,7 @@ export default function GenieApp() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="profile-title"
+            ref={profileDialogRef}
           >
             <div className="modal-heading">
               <div>

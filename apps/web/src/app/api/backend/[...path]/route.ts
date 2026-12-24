@@ -51,7 +51,10 @@ async function proxy(request: Request, context: { params: Promise<{ path: string
   if (contentType) headers.set('content-type', contentType);
   const setCookies = upstream.headers.getSetCookie?.() ?? [];
   for (const cookie of setCookies) headers.append('set-cookie', cookie);
-  return new Response(body, { status: upstream.status, headers });
+  return new Response([204, 205, 304].includes(upstream.status) ? null : body, {
+    status: upstream.status,
+    headers,
+  });
 }
 
 export const GET = proxy;
