@@ -3,7 +3,7 @@
 **Phase:** 5 implementation in progress; Phase 6 has not been approved
 
 **Date:** 2026-12-24
-**Status:** Phases 2–4 are implemented and locally validated. Phase 5's deterministic BFF/MCP orchestration is implemented and under verification. Live-provider orchestration and the Phase 5 exit gate remain incomplete.
+**Status:** Phases 2–4 are implemented and locally validated. Phase 5 now includes a configurable OpenAI-compatible live-provider adapter and bounded MCP-backed tool loop. Provider-backed live execution remains unverified locally because no provider/model/key is configured; the Phase 5 exit gate remains incomplete pending the full flows and adversarial checks.
 
 Related documents: `docs/ARCHITECTURE.md` (system design and decisions), `docs/DATA_DICTIONARY.md` (source inspection and normalization).
 
@@ -232,7 +232,7 @@ Phases are sequential because each builds on the previous exit gate. Phases 4–
 
 **Dependencies:** Phase 4 and Phase 3 conversation/token endpoints.
 
-**Implementation note (2026-12-24):** The current `apps/web` BFF uses deterministic rule-based intent parsing and the official MCP SDK, with SSE tool/status events, owner-scoped encrypted conversation state, retained explicit budget/ETA/spice constraints, explicit preview/place actions, and trusted high-value approval. This is not a provider-backed LLM agent; no LLM credentials/provider have been configured. The prescribed provider adapter, model tool-calling loop, broad multi-turn language coverage, and adversarial agent tests remain outstanding. Browser smoke verification exercised signup, search, cart, preview, explicit placement, high-value approval, and order tracking; it is not a Playwright suite and does not satisfy the exit gate.
+**Implementation note (2026-12-24):** The BFF now uses a server-only OpenAI-compatible chat-completions adapter with bounded tool calls sourced from authenticated MCP `tools/list`. It filters placement/cancellation tools from model access, validates tool names/argument JSON, streams final assistant tokens over SSE, stores explicit constraints and pending previews in encrypted owner-scoped conversation state, and preserves the existing explicit-confirmation/high-value flow. Targeted provider-mocked tests cover tool selection, prior-turn edits, disallowed placement, preview stop, constraint enforcement, and model failures. No provider/model/key is configured in the local environment, so no live-provider run is claimed. Earlier browser smoke covered the explicit ordering UI flow but predates LLM integration; Phase 5 exit criteria remain incomplete.
 
 ### Phase 6 — Web UI
 

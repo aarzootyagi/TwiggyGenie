@@ -61,5 +61,18 @@ describe('environment validation', () => {
       API_URL: 'http://localhost:4000',
       NEXT_PUBLIC_APP_NAME: 'Twiggy Genie',
     });
+    expect(webEnv.LLM_PROVIDER).toBeUndefined();
+    expect(
+      loadWebEnv({
+        LLM_PROVIDER: 'openai-compatible',
+        LLM_MODEL: 'test-model',
+        LLM_API_KEY: 'test-key',
+        LLM_BASE_URL: 'https://llm.example.test/v1',
+      }),
+    ).toMatchObject({
+      LLM_PROVIDER: 'openai-compatible',
+      LLM_MODEL: 'test-model',
+      LLM_BASE_URL: 'https://llm.example.test/v1',
+    });
   });
 });

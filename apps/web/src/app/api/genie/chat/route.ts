@@ -5,7 +5,12 @@ import {
   type ActiveConstraints,
   type ConversationState,
 } from '@/lib/conversation-state';
-import { understandFoodRequest } from '@/lib/intent';
+import {
+  completeWithConfiguredModel,
+  runAgentTurn,
+  safeModelToolResult,
+  streamWithConfiguredModel,
+} from '@/lib/agent';
 import { callWithConstraints, withMcp, type ToolName } from '@/lib/mcp';
 
 export const runtime = 'nodejs';
@@ -152,138 +157,123 @@ export async function POST(request: Request) {
           content: message,
         });
         const token = await bridgeToken(request);
-        const intent = understandFoodRequest(message);
         const activeConstraints: ActiveConstraints = {
           ...storedState.activeConstraints,
-          ...(intent.maxBudgetRupees === undefined
-            ? {}
-            : { maxBudgetRupees: intent.maxBudgetRupees }),
-          ...(intent.maxEtaMinutes === undefined ? {} : { maxEtaMinutes: intent.maxEtaMinutes }),
-          ...(intent.minSpiceLevel === undefined ? {} : { minSpiceLevel: intent.minSpiceLevel }),
         };
-        const answer = async (name: ToolName, args: JsonObject) => {
-          event(controller, { type: 'tool', name, status: 'running' });
-          try {
-            const result = await withMcp(token, (call) => callWithConstraints(call, name, args));
-            await persistTool(request, conversationId, name, args, safeToolSummary(name, result));
-            event(controller, {
-              type: 'tool',
-              name,
-              status: 'done',
-              summary: safeToolSummary(name, result),
-            });
-            return result;
-          } catch (error) {
-            await persistTool(request, conversationId, name, args, { failed: true }, 'FAILED');
-            event(controller, { type: 'tool', name, status: 'failed' });
-            throw error;
-          }
-        };
-
-        let reply: string;
-        let cards: unknown;
         let cart: unknown;
         let preview: unknown;
-
-        if (intent.intent === 'clarify') {
-          reply =
-            'Happy to help. Which cuisine or dish would you like me to look for? I’ll keep your profile’s diet, allergies, budget, and city in force.';
-        } else if (intent.intent === 'cart') {
-          cart = cartForClient(await answer('view_cart', {}));
-          reply =
-            'Here’s your current cart. You can adjust quantities or remove an item before previewing.';
-        } else if (intent.intent === 'quantity' || intent.intent === 'remove') {
-          const current = object(await answer('view_cart', {}));
-          const items = Array.isArray(current.items) ? current.items.map(object) : [];
-          const target = items.at(-1);
-          if (!target || typeof target.dishId !== 'string') {
-            reply = 'Your cart is empty. Search for a dish first, then I can update its quantity.';
-          } else {
-            const args = {
-              dishId: target.dishId,
-              quantity:
-                intent.intent === 'remove' ? 0 : Math.max(1, Math.min(20, intent.quantity ?? 1)),
-              ...(activeConstraints.maxBudgetRupees
-                ? { maxBudgetRupees: activeConstraints.maxBudgetRupees }
-                : {}),
-              ...(activeConstraints.maxEtaMinutes
-                ? { maxEtaMinutes: activeConstraints.maxEtaMinutes }
-                : {}),
-              ...(activeConstraints.minSpiceLevel === undefined
-                ? {}
-                : { minSpiceLevel: activeConstraints.minSpiceLevel }),
-            };
-            cart = cartForClient(await answer('add_to_cart', args));
-            reply =
-              intent.intent === 'remove'
-                ? 'Removed the most recently added dish. Your cart has been refreshed.'
-                : `Updated that dish to ${args.quantity}. Your cart has been refreshed.`;
-          }
-        } else if (intent.intent === 'preview') {
-          const result = await answer('preview_order', {});
-          const previewId = result.previewId;
-          const confirmationId = result.confirmationId;
-          if (typeof previewId !== 'string' || typeof confirmationId !== 'string') {
-            throw new Error('The preview was incomplete. Please try again.');
-          }
-          const expiresAt =
-            typeof result.expiresAt === 'string'
-              ? new Date(result.expiresAt).getTime()
-              : Date.now() + 10 * 60_000;
-          await savePendingPreview(request, conversationId, {
-            activeConstraints,
-            pendingPreview: { previewId, confirmationId, expiresAt, highValueApproved: false },
-          });
-          preview = previewForClient(result);
-          reply =
-            'Please review the order preview. Nothing will be placed until you use the explicit confirmation button.';
-        } else {
-          const searchArgs: JsonObject = {
-            ...(intent.cuisine ? { cuisine: intent.cuisine } : {}),
-            ...(intent.query ? { query: intent.query } : {}),
-            ...(activeConstraints.maxBudgetRupees
-              ? { maxBudgetRupees: activeConstraints.maxBudgetRupees }
-              : {}),
-            ...(intent.maxDishPriceRupees ? { maxDishPriceRupees: intent.maxDishPriceRupees } : {}),
-            ...(activeConstraints.maxEtaMinutes
-              ? { maxEtaMinutes: activeConstraints.maxEtaMinutes }
-              : {}),
-            ...(activeConstraints.minSpiceLevel !== undefined
-              ? { minSpiceLevel: activeConstraints.minSpiceLevel }
-              : {}),
-            limit: 6,
-          };
-          await savePendingPreview(request, conversationId, {
-            ...storedState,
-            activeConstraints,
-            pendingPreview: undefined,
-          });
-          const search = await answer('search_restaurants', searchArgs);
-          const matches = Array.isArray(search.restaurants) ? search.restaurants.map(object) : [];
-          const options = [];
-          for (const match of matches.slice(0, 4)) {
-            const restaurant = object(match.restaurant);
-            if (typeof restaurant.id !== 'string') continue;
-            const menu = await answer('get_menu', { restaurantId: restaurant.id, limit: 8 });
-            options.push({ restaurant: menu.restaurant ?? restaurant, dishes: menu.dishes ?? [] });
-          }
-          cards = { options, limits: activeConstraints };
-          reply =
-            options.length > 0
-              ? 'I found profile-safe options. Compare the details and add a dish; I will keep it in your cart until you preview and confirm.'
-              : 'I couldn’t find a matching dish with those constraints. You can relax a preference or try another cuisine.';
-        }
-
+        const options: Array<{ restaurant: unknown; dishes: unknown[] }> = [];
+        const history = (
+          Array.isArray(storedConversation.messages) ? storedConversation.messages : []
+        )
+          .map((value) => object(value))
+          .filter(
+            (item) =>
+              (item.role === 'USER' || item.role === 'ASSISTANT') &&
+              typeof item.content === 'string',
+          )
+          .map((item) => ({
+            role: item.role === 'USER' ? ('user' as const) : ('assistant' as const),
+            content: item.content as string,
+          }));
+        const result = await withMcp(token, async (call, tools) =>
+          runAgentTurn({
+            history,
+            message,
+            constraints: activeConstraints,
+            tools,
+            complete: completeWithConfiguredModel,
+            stream: streamWithConfiguredModel,
+            onDelta: (text) => event(controller, { type: 'delta', text }),
+            onToolStart: (name) => event(controller, { type: 'tool', name, status: 'running' }),
+            onToolFinish: (name, toolResult, failed) => {
+              event(controller, {
+                type: 'tool',
+                name,
+                status: failed ? 'failed' : 'done',
+                ...(toolResult ? { summary: safeToolSummary(name, toolResult) } : {}),
+              });
+            },
+            callTool: async (name, args) => {
+              for (const key of ['maxBudgetRupees', 'maxEtaMinutes', 'minSpiceLevel'] as const) {
+                if (typeof args[key] === 'number') activeConstraints[key] = args[key];
+              }
+              if (
+                (name === 'search_restaurants' || name === 'get_menu') &&
+                typeof args.maxDishPriceRupees === 'number'
+              ) {
+                activeConstraints.maxBudgetRupees = args.maxDishPriceRupees;
+              }
+              await savePendingPreview(request, conversationId, {
+                ...storedState,
+                activeConstraints,
+                pendingPreview: undefined,
+              });
+              try {
+                const toolResult = await callWithConstraints(call, name, args, activeConstraints);
+                await persistTool(
+                  request,
+                  conversationId,
+                  name,
+                  args,
+                  safeToolSummary(name, toolResult),
+                );
+                if (name === 'view_cart' || name === 'add_to_cart') {
+                  cart = cartForClient(toolResult);
+                }
+                if (name === 'get_menu') {
+                  options.push({
+                    restaurant: toolResult.restaurant,
+                    dishes: Array.isArray(toolResult.dishes) ? toolResult.dishes : [],
+                  });
+                }
+                if (name === 'preview_order') {
+                  const confirmationId = toolResult.confirmationId;
+                  if (
+                    typeof toolResult.previewId !== 'string' ||
+                    typeof confirmationId !== 'string'
+                  )
+                    throw new Error('The preview was incomplete. Please try again.');
+                  const expiresAt =
+                    typeof toolResult.expiresAt === 'string'
+                      ? new Date(toolResult.expiresAt).getTime()
+                      : Date.now() + 10 * 60_000;
+                  await savePendingPreview(request, conversationId, {
+                    activeConstraints,
+                    pendingPreview: {
+                      previewId: toolResult.previewId,
+                      confirmationId,
+                      expiresAt,
+                      highValueApproved: false,
+                    },
+                  });
+                  preview = previewForClient(toolResult);
+                }
+                return safeModelToolResult(name, toolResult);
+              } catch (error) {
+                await persistTool(request, conversationId, name, args, { failed: true }, 'FAILED');
+                throw error;
+              }
+            },
+            onPreview: async () => undefined,
+          }),
+        );
+        const reply = result.text;
         await apiJson(request, `/api/conversations/${conversationId}/messages`, 'POST', {
           role: 'ASSISTANT',
           content: reply,
         });
         event(controller, { type: 'conversation', id: conversationId });
-        if (cards !== undefined) event(controller, { type: 'results', cards });
+        if (options.length > 0)
+          event(controller, {
+            type: 'results',
+            cards: { options, limits: activeConstraints },
+          });
         if (cart !== undefined) event(controller, { type: 'cart', cart });
         if (preview !== undefined) event(controller, { type: 'preview', preview });
-        for (let index = 0; index < reply.length; index += 28) {
-          event(controller, { type: 'delta', text: reply.slice(index, index + 28) });
+        if (result.preview) {
+          for (let index = 0; index < reply.length; index += 28)
+            event(controller, { type: 'delta', text: reply.slice(index, index + 28) });
         }
         event(controller, { type: 'done' });
       } catch (error) {

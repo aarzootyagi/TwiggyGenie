@@ -104,6 +104,13 @@ export const webEnvSchema = baseEnvSchema.extend({
   MCP_URL: httpUrlSchema.default('http://localhost:4001/mcp'),
   WEB_ORIGIN: httpUrlSchema.default('http://localhost:3000'),
   NEXT_PUBLIC_APP_NAME: z.string().min(1).default('Twiggy Genie'),
+  LLM_PROVIDER: z.preprocess(
+    (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+    z.enum(['openai-compatible']).optional(),
+  ),
+  LLM_MODEL: z.string().optional(),
+  LLM_API_KEY: z.string().optional(),
+  LLM_BASE_URL: httpUrlSchema.optional(),
 });
 
 export type ApiEnv = z.infer<typeof apiEnvSchema>;

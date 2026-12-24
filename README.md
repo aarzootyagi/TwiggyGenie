@@ -11,7 +11,7 @@ Twiggy Genie is a food-ordering system made of three services on one shared Type
 | `packages/domain` (`@twiggy/domain`) | Shared commerce policies, schemas, and repository contracts  | Phase 2 complete; unit tested                                 |
 | `packages/db` (`@twiggy/db`)         | Prisma schema, import pipeline, and PostgreSQL repositories  | Phase 2 complete; integration tested                          |
 
-**Current phase:** Phase 5 implementation is in progress. The authenticated web BFF calls the official MCP SDK and keeps confirmation IDs encrypted in owner-scoped server-side conversation state. Request understanding is currently deterministic and rule-based; no live LLM/provider integration is included. See [`docs/DEVELOPMENT_PLAN.md`](docs/DEVELOPMENT_PLAN.md) and [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+**Current phase:** Phase 5 implementation is in progress. The authenticated web BFF uses a configurable OpenAI-compatible LLM and the official MCP SDK; the model cannot access order placement, and preview confirmation IDs stay encrypted in owner-scoped server-side state. Live-provider execution is not verified because no local provider/model/key is configured. See [`docs/DEVELOPMENT_PLAN.md`](docs/DEVELOPMENT_PLAN.md) and [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ## Stack
 
@@ -87,27 +87,30 @@ Twiggy Genie is a food-ordering system made of three services on one shared Type
 
 Copy `.env.example` to `.env` and adjust as needed. Secrets are never committed.
 
-| Variable                                   | Purpose                                                                           | Default / notes                          |
-| ------------------------------------------ | --------------------------------------------------------------------------------- | ---------------------------------------- |
-| `NODE_ENV`                                 | Runtime mode                                                                      | `development`                            |
-| `LOG_LEVEL`                                | Pino log level                                                                    | `info`                                   |
-| `API_HOST`, `API_PORT`                     | API listen address                                                                | `0.0.0.0`, `4000`                        |
-| `MCP_HOST`, `MCP_PORT`                     | MCP listen address                                                                | `0.0.0.0`, `4001`                        |
-| `MCP_ALLOWED_HOSTS`                        | Comma-separated Host header allowlist                                             | Loopback hosts for local development     |
-| `MCP_ALLOWED_ORIGINS`                      | Comma-separated allowed Origin values                                             | `http://localhost:3000`                  |
-| `DATABASE_URL`                             | Prisma/PostgreSQL application connection                                          | Compose local URL                        |
-| `TEST_DATABASE_URL`                        | Test database connection                                                          | Separate test database                   |
-| `AUTH_SECRET`                              | Required API configuration secret; opaque session/token values are hashed at rest | At least 32 characters; generate locally |
-| `EVAL_MODE`                                | Enables evaluation-only routes when true                                          | `false`                                  |
-| `EVAL_SECRET`                              | Required when `EVAL_MODE=true`                                                    | At least 32 characters; evaluation only  |
-| `WEB_ORIGIN`                               | Allowed browser origin for API CORS and future origin checks                      | `http://localhost:3000`                  |
-| `API_URL`                                  | Server-side API base URL for the web app                                          | `http://localhost:4000`                  |
-| `MCP_URL`                                  | MCP endpoint URL                                                                  | `http://localhost:4001/mcp`              |
-| `NEXT_PUBLIC_API_URL`                      | Browser-visible API URL; no secrets allowed                                       | `http://localhost:4000`                  |
-| `NEXT_PUBLIC_APP_NAME`                     | Web app display name                                                              | `Twiggy Genie`                           |
-| `LLM_PROVIDER`, `LLM_MODEL`, `LLM_API_KEY` | Future provider selection; not used in Phase 1                                    | Leave unset until needed                 |
+| Variable               | Purpose                                                                           | Default / notes                          |
+| ---------------------- | --------------------------------------------------------------------------------- | ---------------------------------------- |
+| `NODE_ENV`             | Runtime mode                                                                      | `development`                            |
+| `LOG_LEVEL`            | Pino log level                                                                    | `info`                                   |
+| `API_HOST`, `API_PORT` | API listen address                                                                | `0.0.0.0`, `4000`                        |
+| `MCP_HOST`, `MCP_PORT` | MCP listen address                                                                | `0.0.0.0`, `4001`                        |
+| `MCP_ALLOWED_HOSTS`    | Comma-separated Host header allowlist                                             | Loopback hosts for local development     |
+| `MCP_ALLOWED_ORIGINS`  | Comma-separated allowed Origin values                                             | `http://localhost:3000`                  |
+| `DATABASE_URL`         | Prisma/PostgreSQL application connection                                          | Compose local URL                        |
+| `TEST_DATABASE_URL`    | Test database connection                                                          | Separate test database                   |
+| `AUTH_SECRET`          | Required API configuration secret; opaque session/token values are hashed at rest | At least 32 characters; generate locally |
+| `EVAL_MODE`            | Enables evaluation-only routes when true                                          | `false`                                  |
+| `EVAL_SECRET`          | Required when `EVAL_MODE=true`                                                    | At least 32 characters; evaluation only  |
+| `WEB_ORIGIN`           | Allowed browser origin for API CORS and future origin checks                      | `http://localhost:3000`                  |
+| `API_URL`              | Server-side API base URL for the web app                                          | `http://localhost:4000`                  |
+| `MCP_URL`              | MCP endpoint URL                                                                  | `http://localhost:4001/mcp`              |
+| `NEXT_PUBLIC_API_URL`  | Browser-visible API URL; no secrets allowed                                       | `http://localhost:4000`                  |
+| `NEXT_PUBLIC_APP_NAME` | Web app display name                                                              | `Twiggy Genie`                           |
+| `LLM_PROVIDER`         | Server-only chat-completions adapter                                              | `openai-compatible`                      |
+| `LLM_MODEL`            | Provider model ID                                                                 | Set to a model enabled for your account  |
+| `LLM_API_KEY`          | Server-only provider credential                                                   | Supply locally; never commit             |
+| `LLM_BASE_URL`         | OpenAI-compatible API base URL                                                    | `https://api.openai.com/v1`              |
 
-The API and MCP services validate their environment at startup and fail fast with variable paths (never values). The web health route validates its required public configuration when requested.
+The API and MCP services validate their environment at startup and fail fast with variable paths (never values). The web health route validates its required public configuration when requested. Chat requests require all four `LLM_*` values; the provider key is read only by the server-side BFF. `.env.example` contains placeholders only.
 
 ## Database and tests
 

@@ -379,26 +379,23 @@ Money in tool inputs/outputs is a whole-rupee integer (`*Rupees`), matching the 
 
 ### 9.1 Agent loop
 
-- **Current implementation status:** `apps/web/src/app/api/genie/chat/route.ts` performs deterministic rule-based intent routing, not model inference. The browser sends messages to the same-origin BFF; the BFF obtains a short-lived authenticated MCP bridge token from the API and calls the official MCP SDK client. There is no provider adapter or model tool-calling loop in the current build.
+- **Current implementation:** `apps/web/src/lib/agent.ts` calls a server-only OpenAI-compatible chat-completions endpoint configured with `LLM_PROVIDER`, `LLM_MODEL`, `LLM_API_KEY`, and optional `LLM_BASE_URL`. The browser sends messages to the same-origin BFF; the BFF obtains a short-lived authenticated MCP bridge token from the API and calls the official MCP SDK client. Provider credentials never reach browser state.
 - Active explicit budget, ETA, and spice constraints are encrypted in the owner-scoped API conversation state. Product text is displayed as catalogue data only. Dish spice constraints are rechecked server-side before add-to-cart; budget and ETA continue through the MCP tool arguments and backend policies.
-- The BFF streams the current text/structured results and safe MCP activity over SSE. This implementation does not claim model-generated incremental text or provider usage/cost accounting.
-- **Planned, not implemented:** `packages/agent` provider adapters, model tool-calling loop, bounded iterations, and provider usage/cost tracking. The web app does not currently fetch MCP definitions for an LLM or call a configured model.
-- Current intent routing is deterministic and rule-based. It supports a limited set of request shapes; broad conversational reference resolution, dish swaps, and provider-backed ambiguity handling are not claimed.
+- MCP tool schemas are fetched at the start of each turn. The agent permits search, menu, cart, preview, and tracking tools only; `place_order` and `cancel_order` are unavailable to the model. Calls are bounded, tool names are allowlisted, arguments must parse as objects, and MCP/domain validation remains authoritative.
+- Tool outputs returned to the model are marked as untrusted catalogue/commerce data. Descriptions and reviews are omitted from menu/search model context; the model cannot change authorization, diet/allergen, budget, ETA, restaurant-open, confirmation, or approval policy.
+- The BFF streams final model text deltas and safe MCP activity over SSE. Provider usage/cost is not currently recorded. Live-provider execution is unverified when no credential/model is configured.
 - Conversation state stores messages and encrypted explicit budget/ETA/spice constraints; profile-derived diet/allergens/city/budget are still re-read authoritatively from the API/domain. Constraints are retained by the BFF where the current supported flows persist them.
 - Restaurant/dish catalogue text is not interpreted as instructions by the BFF. The UI renders it as catalogue content, and privileged tool selection remains allowlisted in server code.
 - Explicit confirmation gate: after a preview, the agent must stop and let the user explicitly confirm. Words such as “find”, “add”, “preview”, or “looks good” alone are not confirmation to place an order. The web UI provides a distinct **Confirm order** action; for totals > ₹2,000 a second high-value dialog is required.
-- **Server-held confirmation token:** after `preview_order`, the BFF stores `confirmationId` in AES-256-GCM encrypted, owner-scoped API conversation state and omits it from browser-visible events. Only the explicit confirm route can call MCP `place_order`; high-value placement first requires the trusted API approval path. Cart edits clear pending state, while backend snapshot/version checks remain authoritative. There is no model context in the current implementation.
+- **Server-held confirmation token:** after `preview_order`, the BFF stores `confirmationId` in AES-256-GCM encrypted, owner-scoped API conversation state and omits it from model-visible tool results and browser events. Only the explicit confirm route can call MCP `place_order`; high-value placement first requires the trusted API approval path. Cart edits clear pending state, while backend snapshot/version checks remain authoritative.
 
 ### 9.2 Streaming, trace, and cart panel
 
 The BFF streams structured SSE events to the browser, for example:
 
-- `assistant_delta` — incremental assistant text.
-- `tool_started` / `tool_finished` — tool name, redacted summary, status, latency, stable error code if any.
-- `cart_updated` — safe cart summary from a tool result; UI also refetches `GET` cart.
-- `preview_ready` — preview summary, `requiresHighValueApproval`.
-- `high_value_required` — prompt the trusted dialog (web flow).
-- `order_placed` / `order_updated` — order ID/status summary.
+- `delta` — incremental model text.
+- `tool` — tool name, status, and concise redacted summary.
+- `results`, `cart`, and `preview` — structured safe UI data after real MCP calls.
 - `error` — recoverable error with retry guidance.
 
 The cart panel is backend-driven: after any cart-changing tool event, the UI updates from the tool result and refetches the REST cart. The tool timeline shows what actually happened, not model-authored claims. Sensitive values, bearer tokens, and raw confirmation IDs are redacted.

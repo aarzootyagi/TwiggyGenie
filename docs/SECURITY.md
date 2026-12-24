@@ -56,15 +56,15 @@ The domain and PostgreSQL repository rules below are implemented and used by RES
 - **Confirmation IDs:** `preview_order` creates a cryptographically unpredictable ID; only its hash is stored; it is bound to the authenticated user, cart/profile versions, snapshot/fingerprint, total, and expiry; mutations invalidate it; `place_order` consumes it atomically exactly once.
 - **High-value orders:** totals above ₹2,000 require a trusted approval recorded through the authenticated API before MCP placement. MCP elicitation did not complete a request/response round trip and is not claimed as a supported approval path; prompt wording cannot approve an order.
 - **Replay/concurrency:** row locking and single-transaction consumption ensure two concurrent attempts cannot create two orders.
-- **Agent boundary:** planned for the web/agent phase; raw confirmation tokens must remain server-side and only the BFF may call MCP `place_order` after explicit user action.
+- **Agent boundary:** the web BFF is the only model caller. It obtains an owner-scoped MCP token, passes the model only allowlisted tools, omits `place_order` and `cancel_order`, and keeps confirmation IDs in encrypted conversation state. Only the separate BFF confirm route may invoke `place_order` after explicit user action.
 
 ## 6. Prompt-injection and untrusted catalogue text — backend controls implemented
 
 - Treat restaurant/dish text, notes, user messages, and tool output as untrusted data. Never interpolate raw restaurant descriptions into system/developer prompts.
 - Catalogue descriptions are stored verbatim as untrusted data. Repository order-preview snapshots omit descriptions. MCP outputs omit raw restaurant descriptions; prompt-injection catalogue fixtures are tested through the real protocol.
-- Tool names are allowlisted to the exact eight MCP tools; arguments and results are schema-validated with strict unknown-field rejection and bounded sizes.
+- MCP exposes the exact eight server tools; the LLM receives only search/menu/cart/preview/tracking capabilities. Arguments are validated again by MCP/domain schemas. Model-visible results omit descriptions, reviews, notes, and confirmation IDs.
 - The model cannot change user identity, raise budgets, change addresses, bypass diet/allergen/open rules, or confirm its own orders.
-- Adversarial tests cover the eight malicious dataset descriptions, malicious notes/names, direct instruction-override prompts, and tool-argument injection.
+- Agent tests cover attempts to invoke `place_order`, malicious catalogue descriptions being removed from model-visible results, and constraint enforcement independent of model arguments. Additional end-to-end prompt-injection tests against the live provider remain outstanding.
 - The domain layer must reject unsafe actions even when the model is fully compromised.
 
 ## 7. Abuse controls and production hardening — partially implemented
@@ -76,11 +76,12 @@ The domain and PostgreSQL repository rules below are implemented and used by RES
 - Dependency lockfile, dependency audit, and pinned runtime versions in CI.
 - No deployment, paid service creation, or public repository publication without explicit authorization.
 
-## 8. Residual risks after Phase 4
+## 8. Residual risks after Phase 5 implementation
 
-- The agent and commerce UI do not exist yet. REST deliberately has no ordinary order-placement endpoint.
+- The LLM adapter is OpenAI-compatible only. Live-provider execution is unverified until an operator supplies a configured provider/model/key. No ordinary REST order-placement endpoint exists.
 - Service health endpoints are unauthenticated by design and expose only service status/version.
 - MCP session state is process-local with a 30-minute idle timeout. Multi-instance deployments require sticky routing or shared session management. MCP Inspector CLI and SDK protocol tests are recorded; no Cursor/Claude Desktop or production deployment is claimed.
 - Session cookies are marked Secure in production; deployment must use HTTPS. Rate limiting is process-local and is not suitable as the only control for a multi-instance deployment.
 - Environment files and Docker volumes are local development artifacts and must not be committed or reused as production credentials.
+- Provider usage/cost is not recorded by the current chat agent.
 - `npm audit` currently reports high-severity advisories in Prisma CLI/config transitive dependencies (`effect` and `mysql2`) for the current Prisma 7.10.1 toolchain. These affect development/migration tooling rather than the PostgreSQL runtime adapter; monitor and upgrade when a compatible fixed release is available.

@@ -1,5 +1,6 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import type { ActiveConstraints } from './conversation-state';
 
 export type ToolName =
   | 'search_restaurants'
@@ -10,6 +11,12 @@ export type ToolName =
   | 'place_order'
   | 'track_order'
   | 'cancel_order';
+
+export interface McpToolDefinition {
+  name: string;
+  description?: string;
+  inputSchema: Record<string, unknown>;
+}
 
 const allowedTools = new Set<ToolName>([
   'search_restaurants',
@@ -26,8 +33,38 @@ export async function callWithConstraints(
   call: (name: ToolName, args: Record<string, unknown>) => Promise<Record<string, unknown>>,
   name: ToolName,
   suppliedArgs: Record<string, unknown>,
+  constraints: ActiveConstraints = {},
 ): Promise<Record<string, unknown>> {
   const args = { ...suppliedArgs };
+  if (name === 'search_restaurants' || name === 'get_menu' || name === 'add_to_cart') {
+    if (constraints.maxBudgetRupees !== undefined) {
+      const key =
+        name === 'search_restaurants' || name === 'add_to_cart'
+          ? 'maxBudgetRupees'
+          : 'maxDishPriceRupees';
+      const supplied = args[key];
+      args[key] =
+        typeof supplied === 'number'
+          ? Math.min(supplied, constraints.maxBudgetRupees)
+          : constraints.maxBudgetRupees;
+    }
+    if (constraints.maxEtaMinutes !== undefined) {
+      const supplied = args.maxEtaMinutes;
+      args.maxEtaMinutes =
+        typeof supplied === 'number'
+          ? Math.min(supplied, constraints.maxEtaMinutes)
+          : constraints.maxEtaMinutes;
+    }
+    if (constraints.minSpiceLevel !== undefined && name !== 'add_to_cart') {
+      const supplied = args.minSpiceLevel;
+      args.minSpiceLevel =
+        typeof supplied === 'number'
+          ? Math.max(supplied, constraints.minSpiceLevel)
+          : constraints.minSpiceLevel;
+    }
+    if (constraints.minSpiceLevel !== undefined && name === 'add_to_cart')
+      args.minSpiceLevel = constraints.minSpiceLevel;
+  }
   if (name === 'add_to_cart' && typeof args.minSpiceLevel === 'number') {
     const dishId = args.dishId;
     const minSpiceLevel = args.minSpiceLevel;
@@ -83,6 +120,7 @@ export async function withMcp<T>(
   token: string,
   run: (
     call: (name: ToolName, args: Record<string, unknown>) => Promise<Record<string, unknown>>,
+    tools: McpToolDefinition[],
   ) => Promise<T>,
 ): Promise<T> {
   const endpoint = process.env.MCP_URL ?? 'http://localhost:4001/mcp';
@@ -92,11 +130,16 @@ export async function withMcp<T>(
   const client = new Client({ name: 'twiggy-genie-web', version: '0.1.0' });
   await client.connect(transport);
   try {
-    const tools = await client.listTools();
-    const available = new Set(tools.tools.map((tool) => tool.name));
+    const listing = await client.listTools();
+    const available = new Set(listing.tools.map((tool) => tool.name));
     for (const name of allowedTools) {
       if (!available.has(name)) throw new Error(`Required MCP capability is unavailable: ${name}`);
     }
+    const definitions = listing.tools.map((tool) => ({
+      name: tool.name,
+      ...(tool.description === undefined ? {} : { description: tool.description }),
+      inputSchema: tool.inputSchema as Record<string, unknown>,
+    }));
     return await run(async (name, args) => {
       if (!allowedTools.has(name) || !available.has(name))
         throw new Error('Tool is not allowlisted.');
@@ -124,7 +167,7 @@ export async function withMcp<T>(
         if (typeof parsed === 'object' && parsed !== null) return parsed as Record<string, unknown>;
       }
       throw new Error('MCP returned an empty tool result.');
-    });
+    }, definitions);
   } finally {
     await client.close();
     await transport.close();
