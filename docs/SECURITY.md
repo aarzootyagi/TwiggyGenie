@@ -1,6 +1,6 @@
 # Twiggy Genie — Security Baseline
 
-**Status:** Phases 2 and 3 are implemented and locally validated. MCP and agent controls remain planned. This is not a claim that the current system is production-ready.
+**Status:** Phases 2–4 are implemented and locally validated. The agent and commerce UI remain planned. This is not a claim that the current system is production-ready.
 
 ## 1. Assets and trust boundaries
 
@@ -41,11 +41,11 @@ Untrusted inputs include all HTTP/MCP request bodies, headers other than the aut
 - Bearer tokens are opaque 256-bit random values with a recognizable prefix, stored as hashes only, scoped, expiring, revocable, and shown once at creation.
 - The API can issue a short-lived MCP bridge token to an authenticated session. The web BFF/agent integration is not implemented yet.
 - `POST /api/eval/token` validates strict schemas, creates a fresh isolated synthetic evaluation user and expiring evaluation token, is gated by `EVAL_MODE=true` plus `EVAL_SECRET` in a header, is rate-limited, and is disabled by default. It must not accept arbitrary user IDs or unknown fields.
-- API profile, address, cart, order, and conversation operations derive identity from the session and owner-scope reads/mutations. PostgreSQL integration tests cover cross-user addresses, orders, and conversations. MCP token authentication is still Phase 4 work.
+- API profile, address, cart, order, and conversation operations derive identity from the session and owner-scope reads/mutations. MCP requires a valid, unexpired, unrevoked scoped Bearer token on every request; MCP sessions are bound to the authenticated user and token hash. PostgreSQL integration tests cover cross-user MCP sessions and commerce objects.
 
-## 5. Backend guardrails — Phase 2/3 implemented; MCP transport pending
+## 5. Backend guardrails — Phases 2–4 implemented
 
-The domain and PostgreSQL repository rules below are implemented and used by REST adapters where applicable. MCP boundary integration remains planned:
+The domain and PostgreSQL repository rules below are implemented and used by REST and MCP adapters:
 
 - **Restaurant availability:** a closed restaurant cannot receive orders; re-check inside the placement transaction.
 - **Diet/Jain:** vegetarian, eggetarian, Jain, and non-vegetarian rules are enforced on search/menu results, add-to-cart, preview, and placement.
@@ -54,14 +54,14 @@ The domain and PostgreSQL repository rules below are implemented and used by RES
 - **ETA:** deterministic ceiling-rounded preparation plus travel time; never report an ETA under the requested limit.
 - **Cart/edit validation:** strict IDs, quantities, unknown-field rejection, single-restaurant carts, transactional mutations.
 - **Confirmation IDs:** `preview_order` creates a cryptographically unpredictable ID; only its hash is stored; it is bound to the authenticated user, cart/profile versions, snapshot/fingerprint, total, and expiry; mutations invalidate it; `place_order` consumes it atomically exactly once.
-- **High-value orders:** totals above ₹2,000 require a fresh trusted-channel confirmation (authenticated web UI and/or supported MCP elicitation); prompt wording cannot approve it.
+- **High-value orders:** totals above ₹2,000 require a trusted approval recorded through the authenticated API before MCP placement. MCP elicitation did not complete a request/response round trip and is not claimed as a supported approval path; prompt wording cannot approve an order.
 - **Replay/concurrency:** row locking and single-transaction consumption ensure two concurrent attempts cannot create two orders.
 - **Agent boundary:** planned for the web/agent phase; raw confirmation tokens must remain server-side and only the BFF may call MCP `place_order` after explicit user action.
 
-## 6. Prompt-injection and untrusted catalogue text — partially implemented
+## 6. Prompt-injection and untrusted catalogue text — backend controls implemented
 
 - Treat restaurant/dish text, notes, user messages, and tool output as untrusted data. Never interpolate raw restaurant descriptions into system/developer prompts.
-- Catalogue descriptions are stored verbatim as untrusted data. Repository order-preview snapshots omit descriptions. MCP output and UI escaping remain planned with those phases.
+- Catalogue descriptions are stored verbatim as untrusted data. Repository order-preview snapshots omit descriptions. MCP outputs omit raw restaurant descriptions; prompt-injection catalogue fixtures are tested through the real protocol.
 - Tool names are allowlisted to the exact eight MCP tools; arguments and results are schema-validated with strict unknown-field rejection and bounded sizes.
 - The model cannot change user identity, raise budgets, change addresses, bypass diet/allergen/open rules, or confirm its own orders.
 - Adversarial tests cover the eight malicious dataset descriptions, malicious notes/names, direct instruction-override prompts, and tool-argument injection.
@@ -69,18 +69,18 @@ The domain and PostgreSQL repository rules below are implemented and used by RES
 
 ## 7. Abuse controls and production hardening — partially implemented
 
-- Auth and evaluation routes have dedicated limits, and the API has a global in-memory limit. MCP-specific limits and a shared store for multi-instance production remain future work.
+- Auth and evaluation routes have dedicated limits, and API/MCP have in-memory limits. Shared rate-limit storage for multi-instance production remains future work.
 - HTTPS-only deployment, HSTS, secure headers, strict CORS/origin checks, request body/time limits, MCP origin/host validation per SDK guidance, and minimum-privilege database credentials.
 - Request/correlation IDs and structured logs with latency and error codes. Never log raw bearer tokens, cookies, passwords, confirmation secrets, or sensitive raw request bodies.
 - Error responses hide stack traces, SQL, and cross-user resource existence; health routes expose minimal status.
 - Dependency lockfile, dependency audit, and pinned runtime versions in CI.
 - No deployment, paid service creation, or public repository publication without explicit authorization.
 
-## 8. Residual risks after Phase 3
+## 8. Residual risks after Phase 4
 
-- MCP tools/Bearer authentication, the agent, and commerce UI do not exist yet. REST deliberately has no order-placement endpoint.
+- The agent and commerce UI do not exist yet. REST deliberately has no ordinary order-placement endpoint.
 - Service health endpoints are unauthenticated by design and expose only service status/version.
-- The MCP service exposes no tools yet and does not implement Bearer authentication yet; do not expose it as a commerce endpoint until Phase 4 is complete.
+- MCP session state is process-local with a 30-minute idle timeout. Multi-instance deployments require sticky routing or shared session management. MCP Inspector CLI and SDK protocol tests are recorded; no Cursor/Claude Desktop or production deployment is claimed.
 - Session cookies are marked Secure in production; deployment must use HTTPS. Rate limiting is process-local and is not suitable as the only control for a multi-instance deployment.
 - Environment files and Docker volumes are local development artifacts and must not be committed or reused as production credentials.
 - `npm audit` currently reports high-severity advisories in Prisma CLI/config transitive dependencies (`effect` and `mysql2`) for the current Prisma 7.10.1 toolchain. These affect development/migration tooling rather than the PostgreSQL runtime adapter; monitor and upgrade when a compatible fixed release is available.

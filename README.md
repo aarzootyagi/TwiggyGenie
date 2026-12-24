@@ -2,16 +2,16 @@
 
 Twiggy Genie is a food-ordering system made of three services on one shared TypeScript domain core:
 
-| Workspace                            | Service                                                      | Current status                                              |
-| ------------------------------------ | ------------------------------------------------------------ | ----------------------------------------------------------- |
-| `apps/web` (`@twiggy/web`)           | Next.js App Router web app                                   | Health route and foundation page only                       |
-| `apps/api` (`@twiggy/api`)           | Fastify commerce API                                         | Phase 3 auth, profile, REST commerce, and eval-token routes |
-| `apps/mcp` (`@twiggy/mcp`)           | Node.js MCP server                                           | Health route and MCP transport scaffold only                |
-| `packages/config` (`@twiggy/config`) | Environment validation, structured logger, clock abstraction | Implemented with tests                                      |
-| `packages/domain` (`@twiggy/domain`) | Shared commerce policies, schemas, and repository contracts  | Phase 2 complete; unit tested                               |
-| `packages/db` (`@twiggy/db`)         | Prisma schema, import pipeline, and PostgreSQL repositories  | Phase 2 complete; integration tested                        |
+| Workspace                            | Service                                                      | Current status                                                |
+| ------------------------------------ | ------------------------------------------------------------ | ------------------------------------------------------------- |
+| `apps/web` (`@twiggy/web`)           | Next.js App Router web app                                   | Health route and foundation page only                         |
+| `apps/api` (`@twiggy/api`)           | Fastify commerce API                                         | Phase 3 auth, profile, REST commerce, and eval-token routes   |
+| `apps/mcp` (`@twiggy/mcp`)           | Node.js MCP server                                           | Phase 4 Streamable HTTP server with eight authenticated tools |
+| `packages/config` (`@twiggy/config`) | Environment validation, structured logger, clock abstraction | Implemented with tests                                        |
+| `packages/domain` (`@twiggy/domain`) | Shared commerce policies, schemas, and repository contracts  | Phase 2 complete; unit tested                                 |
+| `packages/db` (`@twiggy/db`)         | Prisma schema, import pipeline, and PostgreSQL repositories  | Phase 2 complete; integration tested                          |
 
-**Current phase:** Phase 3 — Auth and REST API is implemented and locally validated. MCP tools, agent logic, and commerce UI remain future phases. See [`docs/DEVELOPMENT_PLAN.md`](docs/DEVELOPMENT_PLAN.md) and [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+**Current phase:** Phase 4 — MCP server is implemented and under verification. Agent logic and commerce UI remain future phases. See [`docs/DEVELOPMENT_PLAN.md`](docs/DEVELOPMENT_PLAN.md) and [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ## Stack
 
@@ -93,6 +93,8 @@ Copy `.env.example` to `.env` and adjust as needed. Secrets are never committed.
 | `LOG_LEVEL`                                | Pino log level                                                                    | `info`                                   |
 | `API_HOST`, `API_PORT`                     | API listen address                                                                | `0.0.0.0`, `4000`                        |
 | `MCP_HOST`, `MCP_PORT`                     | MCP listen address                                                                | `0.0.0.0`, `4001`                        |
+| `MCP_ALLOWED_HOSTS`                        | Comma-separated Host header allowlist                                             | Loopback hosts for local development     |
+| `MCP_ALLOWED_ORIGINS`                      | Comma-separated allowed Origin values                                             | `http://localhost:3000`                  |
 | `DATABASE_URL`                             | Prisma/PostgreSQL application connection                                          | Compose local URL                        |
 | `TEST_DATABASE_URL`                        | Test database connection                                                          | Separate test database                   |
 | `AUTH_SECRET`                              | Required API configuration secret; opaque session/token values are hashed at rest | At least 32 characters; generate locally |
@@ -156,10 +158,22 @@ The supplied dataset is kept under `data/source/` and intentionally ignored by G
     -d '{"diet":"veg","allergens":["peanuts"],"city":"Delhi","budget":500}'
   ```
 
-- `/mcp` Streamable HTTP transport and the exact eight tools are **not implemented yet** (planned for Phase 4). `apps/mcp` currently provides only the service foundation and health endpoint.
+- `/mcp` uses the official TypeScript MCP SDK Streamable HTTP transport and exposes exactly `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`, `track_order`, and `cancel_order`. Requests require an active scoped Bearer token. Tools use the shared domain/database services for policy and ownership enforcement.
+- `place_order` requires the one-time preview confirmation. Above ₹2,000, trusted approval must already be recorded through the authenticated API; an MCP tool cannot self-approve. Elicitation is not claimed as supported.
+- Start the API and MCP services, obtain a protected evaluation token, then inspect the live endpoint with the official Inspector CLI:
+
+  ```bash
+  npx --yes @modelcontextprotocol/inspector --cli \
+    --server-url http://localhost:4001/mcp --transport http \
+    --header "Authorization: Bearer $MCP_TOKEN" \
+    --method tools/list --format json --strict
+  ```
+
+  Phase 4 verification on 2026-12-24: Inspector CLI 2.20.0 connected over HTTP, listed exactly the eight required tools, and reported zero schema errors or warnings. Inspector `tools/call` also successfully called `search_restaurants`; the PostgreSQL-backed official-SDK integration tests exercised all eight tools.
+
 - Evaluation commands and OpenAI-compatible provider credentials are **not implemented yet** (planned for Phases 5–7).
 
-Phase 3 validation observed on 2026-12-24: `npm test` passed 108 tests in 18 files; `npm run lint`, `npm run typecheck`, and `npm run format:check` passed. PostgreSQL integration tests use the dedicated local test database. This is not production deployment or MCP-client verification.
+Phase 3 validation observed on 2026-12-24: `npm test` passed 108 tests in 18 files; `npm run lint`, `npm run typecheck`, and `npm run format:check` passed. Phase 4 targeted results are recorded after final verification. PostgreSQL integration tests use the dedicated local test database. No production deployment is claimed.
 
 ## Security
 

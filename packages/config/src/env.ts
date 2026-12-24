@@ -77,6 +77,24 @@ export const mcpEnvSchema = baseEnvSchema.extend({
   MCP_HOST: z.string().min(1).default('0.0.0.0'),
   MCP_SERVER_NAME: z.string().min(1).default('twiggy-genie'),
   MCP_SERVER_VERSION: z.string().min(1).default('0.1.0'),
+  MCP_ALLOWED_HOSTS: z
+    .string()
+    .default('localhost,127.0.0.1,[::1]')
+    .transform((value) =>
+      value
+        .split(',')
+        .map((host) => host.trim().toLowerCase())
+        .filter(Boolean),
+    ),
+  MCP_ALLOWED_ORIGINS: z
+    .string()
+    .default('http://localhost:3000')
+    .transform((value) =>
+      value
+        .split(',')
+        .map((origin) => origin.trim())
+        .filter(Boolean),
+    ),
   DATABASE_URL: postgresUrlSchema,
   WEB_ORIGIN: httpUrlSchema.default('http://localhost:3000'),
 });

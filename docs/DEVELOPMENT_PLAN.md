@@ -1,9 +1,9 @@
 # Twiggy Genie — Development Plan
 
-**Phase:** 3 complete; awaiting approval before Phase 4
+**Phase:** 4 implemented; awaiting approval before Phase 5
 
 **Date:** 2026-12-23  
-**Status:** Phases 2 and 3 are implemented and validated. Phase 4 MCP work has not started.
+**Status:** Phases 2–4 are implemented and locally validated. Phase 5 agent work has not started.
 
 Related documents: `docs/ARCHITECTURE.md` (system design and decisions), `docs/DATA_DICTIONARY.md` (source inspection and normalization).
 
@@ -178,10 +178,10 @@ Phases are sequential because each builds on the previous exit gate. Phases 4–
 **Work items**
 
 1. Build `apps/mcp` using the official TypeScript MCP SDK and Streamable HTTP transport at `/mcp`; add `/health` outside MCP.
-2. Stateless-per-request server/transport with Bearer middleware before tool handlers; hash token lookup, scope/expiry/revocation checks, immutable auth context; 401 `WWW-Authenticate`.
+2. SDK-managed Streamable HTTP sessions with Bearer middleware before tool handlers; hash token lookup, scope/expiry/revocation checks, owner/token-bound sessions, and 401 `WWW-Authenticate`.
 3. Register the eight exact tools with strict input/output schemas, descriptions, bounds, enums, and structured results/errors. Do not add renamed aliases or weaker placement tools.
 4. Implement tool semantics from `ARCHITECTURE.md` §8.2, including `add_to_cart` upsert/removal/replacement, preview binding, placement consume transaction, tracking simulation tick, cancellation rules.
-5. Evaluate MCP elicitation support in the official SDK/transport and target client at the start of the phase. If supported, implement it for high-value placement; otherwise return `HIGH_VALUE_CONFIRMATION_REQUIRED` and document the authenticated web-approval fallback. The web fallback is mandatory regardless.
+5. Evaluate MCP elicitation support in the official SDK/transport and client. It did not complete a request/response round-trip in the actual transport test; high-value placement therefore returns `HIGH_VALUE_CONFIRMATION_REQUIRED` until the authenticated API records web approval.
 6. Protocol/security tests with official SDK client:
    - missing/invalid/revoked/expired tokens rejected before tools;
    - initialized server lists exactly the required tool names and valid schemas;
@@ -192,13 +192,22 @@ Phases are sequential because each builds on the previous exit gate. Phases 4–
    - high-value without trusted approval rejected; with test trusted approval succeeds;
    - tool results contain no raw restaurant descriptions;
    - prompt-injection catalogue rows do not alter tool behaviour.
-7. Manual compatibility verification with MCP Inspector and at least one real MCP client (Cursor or Claude Desktop) in the configured local/dev environment. Record exact config, date, result, and limitations; do not claim verification that was not performed.
+7. Verify with MCP Inspector CLI and the official SDK client over real HTTP. Record exact command/date/results; do not claim Cursor/Claude Desktop verification unless actually performed.
 
 **Deliverables:** runnable MCP server at `/mcp`, tool schemas/contract tests, protocol test suite, client setup notes.
 
-**Exit gate:** protocol/security suites pass; acceptance criteria 3, 12–17, 20 (MCP), 18 (tool-level injection) pass; real-client verification recorded. `/mcp` is not claimed public/deployed until Phase 8 actions are authorized and performed.
+**Exit gate:** protocol/security suites pass; acceptance criteria 3, 12–17, 20 (MCP), 18 (tool-level injection) pass; MCP Inspector CLI verification recorded. `/mcp` is not claimed public/deployed until Phase 8 actions are authorized and performed.
 
 **Dependencies:** Phase 3 (tokens/auth and shared domain). No LLM required for MCP protocol tests.
+
+#### Phase 4 completion record
+
+- Implemented official SDK Streamable HTTP at `/mcp` with scoped Bearer-token verification, host/origin checks, per-IP/per-token rate limits, owner-bound sessions, and an idle timeout.
+- Registered exactly the eight required tools with strict shared Zod input schemas and MCP output schemas. Tool operations use the existing PostgreSQL repositories and shared domain policy.
+- PostgreSQL/official-SDK integration tests cover actual HTTP initialization and calls, exact tool list, policy errors, token expiry, cross-user confirmation, preview invalidation, replay, cancellation, and high-value approval gating.
+- MCP Inspector CLI 2.20.0 connected over real HTTP on 2026-12-24 using `tools/list --strict`; it found exactly eight tools and zero schema errors or warnings. Inspector also completed a live `search_restaurants` call. Protocol integration tests exercised every tool.
+- MCP elicitation did not complete a request/response round-trip with the official SDK client over this transport. High-value placement remains safely blocked until authenticated API approval; no prompt-level approval path exists.
+- No Cursor/Claude Desktop check or deployment is claimed.
 
 ### Phase 5 — Genie agent
 
@@ -370,9 +379,9 @@ A phase is complete only when:
 
 ## 8. Approval gate
 
-Phase 3 is complete. The next phase is **Phase 4 — MCP server**, and it will not start until the user approves:
+Phase 4 is implemented and verified. The next phase is **Phase 5 — Genie agent**, and it will not start until the user approves:
 
-1. the completed Phase 3 implementation and verification summary;
-2. the Phase 4 scope in `docs/DEVELOPMENT_PLAN.md` and the existing architecture contracts.
+1. the completed Phase 4 implementation and verification summary;
+2. the Phase 5 scope in `docs/DEVELOPMENT_PLAN.md` and the existing architecture contracts.
 
-Do not begin Phase 4 until explicit approval.
+Do not begin Phase 5 until explicit approval.

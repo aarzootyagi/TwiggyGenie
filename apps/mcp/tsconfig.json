@@ -6,7 +6,8 @@
     "baseUrl": "../..",
     "paths": {
       "@twiggy/config": ["packages/config/src/index.ts"],
-      "@twiggy/domain": ["packages/domain/src/index.ts"]
+      "@twiggy/domain": ["packages/domain/src/index.ts"],
+      "@twiggy/db": ["packages/db/src/index.ts"]
     }
   },
   "include": ["src/**/*.ts"]
