@@ -4,14 +4,14 @@ Twiggy Genie is a food-ordering system made of three services on one shared Type
 
 | Workspace                            | Service                                                      | Current status                                                |
 | ------------------------------------ | ------------------------------------------------------------ | ------------------------------------------------------------- |
-| `apps/web` (`@twiggy/web`)           | Next.js App Router web app                                   | Health route and foundation page only                         |
+| `apps/web` (`@twiggy/web`)           | Next.js App Router web app                                   | Authenticated Genie UI and server-side MCP bridge implemented |
 | `apps/api` (`@twiggy/api`)           | Fastify commerce API                                         | Phase 3 auth, profile, REST commerce, and eval-token routes   |
 | `apps/mcp` (`@twiggy/mcp`)           | Node.js MCP server                                           | Phase 4 Streamable HTTP server with eight authenticated tools |
 | `packages/config` (`@twiggy/config`) | Environment validation, structured logger, clock abstraction | Implemented with tests                                        |
 | `packages/domain` (`@twiggy/domain`) | Shared commerce policies, schemas, and repository contracts  | Phase 2 complete; unit tested                                 |
 | `packages/db` (`@twiggy/db`)         | Prisma schema, import pipeline, and PostgreSQL repositories  | Phase 2 complete; integration tested                          |
 
-**Current phase:** Phase 4 — MCP server is implemented and under verification. Agent logic and commerce UI remain future phases. See [`docs/DEVELOPMENT_PLAN.md`](docs/DEVELOPMENT_PLAN.md) and [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+**Current phase:** Phase 5 implementation is in progress. The authenticated web BFF calls the official MCP SDK and keeps confirmation IDs encrypted in owner-scoped server-side conversation state. Request understanding is currently deterministic and rule-based; no live LLM/provider integration is included. See [`docs/DEVELOPMENT_PLAN.md`](docs/DEVELOPMENT_PLAN.md) and [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ## Stack
 

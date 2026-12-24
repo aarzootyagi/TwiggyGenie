@@ -1,9 +1,9 @@
 # Twiggy Genie — Development Plan
 
-**Phase:** 4 implemented; awaiting approval before Phase 5
+**Phase:** 5 implementation in progress; Phase 6 has not been approved
 
-**Date:** 2026-12-23  
-**Status:** Phases 2–4 are implemented and locally validated. Phase 5 agent work has not started.
+**Date:** 2026-12-24
+**Status:** Phases 2–4 are implemented and locally validated. Phase 5's deterministic BFF/MCP orchestration is implemented and under verification. Live-provider orchestration and the Phase 5 exit gate remain incomplete.
 
 Related documents: `docs/ARCHITECTURE.md` (system design and decisions), `docs/DATA_DICTIONARY.md` (source inspection and normalization).
 
@@ -231,6 +231,8 @@ Phases are sequential because each builds on the previous exit gate. Phases 4–
 **Exit gate:** deterministic-provider integration tests pass against real API + MCP + PostgreSQL for single-turn, multi-turn edits, clarification, refusal, preview/confirm gate, high-value flow, and injection; no false-success claims; acceptance criteria 18, 21–23 (server/agent portions) pass. Live-provider tests are optional here and require configured credentials/cost approval.
 
 **Dependencies:** Phase 4 and Phase 3 conversation/token endpoints.
+
+**Implementation note (2026-12-24):** The current `apps/web` BFF uses deterministic rule-based intent parsing and the official MCP SDK, with SSE tool/status events, owner-scoped encrypted conversation state, retained explicit budget/ETA/spice constraints, explicit preview/place actions, and trusted high-value approval. This is not a provider-backed LLM agent; no LLM credentials/provider have been configured. The prescribed provider adapter, model tool-calling loop, broad multi-turn language coverage, and adversarial agent tests remain outstanding. Browser smoke verification exercised signup, search, cart, preview, explicit placement, high-value approval, and order tracking; it is not a Playwright suite and does not satisfy the exit gate.
 
 ### Phase 6 — Web UI
 

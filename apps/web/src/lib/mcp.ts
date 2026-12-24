@@ -1,0 +1,132 @@
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+
+export type ToolName =
+  | 'search_restaurants'
+  | 'get_menu'
+  | 'add_to_cart'
+  | 'view_cart'
+  | 'preview_order'
+  | 'place_order'
+  | 'track_order'
+  | 'cancel_order';
+
+const allowedTools = new Set<ToolName>([
+  'search_restaurants',
+  'get_menu',
+  'add_to_cart',
+  'view_cart',
+  'preview_order',
+  'place_order',
+  'track_order',
+  'cancel_order',
+]);
+
+export async function callWithConstraints(
+  call: (name: ToolName, args: Record<string, unknown>) => Promise<Record<string, unknown>>,
+  name: ToolName,
+  suppliedArgs: Record<string, unknown>,
+): Promise<Record<string, unknown>> {
+  const args = { ...suppliedArgs };
+  if (name === 'add_to_cart' && typeof args.minSpiceLevel === 'number') {
+    const dishId = args.dishId;
+    const minSpiceLevel = args.minSpiceLevel;
+    delete args.minSpiceLevel;
+    const search = await call('search_restaurants', {
+      ...(typeof args.maxBudgetRupees === 'number'
+        ? { maxBudgetRupees: args.maxBudgetRupees }
+        : {}),
+      ...(typeof args.maxEtaMinutes === 'number' ? { maxEtaMinutes: args.maxEtaMinutes } : {}),
+      minSpiceLevel,
+      limit: 20,
+    });
+    const restaurants = Array.isArray(search.restaurants)
+      ? search.restaurants.map((item) =>
+          typeof item === 'object' && item !== null ? (item as Record<string, unknown>) : {},
+        )
+      : [];
+    let eligible = false;
+    for (const match of restaurants) {
+      const restaurant =
+        typeof match.restaurant === 'object' && match.restaurant !== null
+          ? (match.restaurant as Record<string, unknown>)
+          : {};
+      if (typeof restaurant.id !== 'string') continue;
+      const menu = await call('get_menu', {
+        restaurantId: restaurant.id,
+        minSpiceLevel,
+        ...(typeof args.maxEtaMinutes === 'number' ? { maxEtaMinutes: args.maxEtaMinutes } : {}),
+        ...(typeof args.maxBudgetRupees === 'number'
+          ? { maxDishPriceRupees: args.maxBudgetRupees }
+          : {}),
+        limit: 50,
+      });
+      const dishes = Array.isArray(menu.dishes) ? menu.dishes : [];
+      if (
+        dishes.some(
+          (value) =>
+            typeof value === 'object' &&
+            value !== null &&
+            (value as Record<string, unknown>).id === dishId,
+        )
+      ) {
+        eligible = true;
+        break;
+      }
+    }
+    if (!eligible) throw new Error('That dish no longer meets the active search constraints.');
+  }
+  return call(name, args);
+}
+
+export async function withMcp<T>(
+  token: string,
+  run: (
+    call: (name: ToolName, args: Record<string, unknown>) => Promise<Record<string, unknown>>,
+  ) => Promise<T>,
+): Promise<T> {
+  const endpoint = process.env.MCP_URL ?? 'http://localhost:4001/mcp';
+  const transport = new StreamableHTTPClientTransport(new URL(endpoint), {
+    requestInit: { headers: { Authorization: `Bearer ${token}` } },
+  });
+  const client = new Client({ name: 'twiggy-genie-web', version: '0.1.0' });
+  await client.connect(transport);
+  try {
+    const tools = await client.listTools();
+    const available = new Set(tools.tools.map((tool) => tool.name));
+    for (const name of allowedTools) {
+      if (!available.has(name)) throw new Error(`Required MCP capability is unavailable: ${name}`);
+    }
+    return await run(async (name, args) => {
+      if (!allowedTools.has(name) || !available.has(name))
+        throw new Error('Tool is not allowlisted.');
+      const result = await client.callTool({ name, arguments: args });
+      const content = result.structuredContent;
+      if (typeof content === 'object' && content !== null) {
+        const structured = content as Record<string, unknown>;
+        if (result.isError === true) {
+          const error = structured.error as { message?: unknown } | undefined;
+          throw new Error(typeof error?.message === 'string' ? error.message : 'MCP tool failed.');
+        }
+        return structured;
+      }
+      const contents = Array.isArray(result.content)
+        ? (result.content as Array<{ type: string; text?: string }>)
+        : [];
+      const text = contents.find((item) => item.type === 'text');
+      if (text?.type === 'text' && typeof text.text === 'string') {
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(text.text) as unknown;
+        } catch {
+          throw new Error('MCP returned an invalid tool result.');
+        }
+        if (typeof parsed === 'object' && parsed !== null) return parsed as Record<string, unknown>;
+      }
+      throw new Error('MCP returned an empty tool result.');
+    });
+  } finally {
+    await client.close();
+    await transport.close();
+  }
+}

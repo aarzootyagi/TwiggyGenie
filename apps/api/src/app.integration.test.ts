@@ -666,6 +666,19 @@ describe('Phase 3 evaluation, token, and commerce REST integration', () => {
     });
     expect(conversation.statusCode).toBe(201);
     const conversationId = conversation.json().id as string;
+    const encryptedState = {
+      encryptedState: true,
+      iv: 'random-iv',
+      tag: 'auth-tag',
+      ciphertext: 'opaque-value',
+    };
+    const stateUpdate = await app.inject({
+      method: 'PATCH',
+      url: `/api/conversations/${conversationId}/state`,
+      headers: { cookie: aliceCookie, origin: webOrigin },
+      payload: { stateJson: encryptedState },
+    });
+    expect(stateUpdate.statusCode).toBe(200);
     const message = await app.inject({
       method: 'POST',
       url: `/api/conversations/${conversationId}/messages`,
@@ -684,6 +697,13 @@ describe('Phase 3 evaluation, token, and commerce REST integration', () => {
       headers: { cookie: bobCookie },
     });
     expect(crossUserConversation.statusCode).toBe(404);
+    const crossUserState = await app.inject({
+      method: 'PATCH',
+      url: `/api/conversations/${conversationId}/state`,
+      headers: { cookie: bobCookie, origin: webOrigin },
+      payload: { stateJson: encryptedState },
+    });
+    expect(crossUserState.statusCode).toBe(404);
     const crossUserMessage = await app.inject({
       method: 'POST',
       url: `/api/conversations/${conversationId}/messages`,

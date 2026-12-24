@@ -884,6 +884,27 @@ async function registerRoutes(
     return conversation;
   });
 
+  app.patch('/api/conversations/:conversationId/state', { preHandler: auth }, async (request) => {
+    const user = requireAuth(request);
+    const { conversationId } = parseParams(
+      z.object({ conversationId: z.string().uuid() }).strict(),
+      request.params,
+    );
+    const body = parseBody(
+      z.object({ stateJson: z.record(z.string(), z.unknown()).nullable() }).strict(),
+      request.body,
+    );
+    const updated = await prisma.conversation.updateMany({
+      where: { id: conversationId, userId: user.id },
+      data: {
+        stateJson:
+          body.stateJson === null ? Prisma.DbNull : (body.stateJson as Prisma.InputJsonValue),
+      },
+    });
+    if (updated.count === 0) throw new DomainError('NOT_FOUND', 'Conversation was not found.');
+    return { saved: true };
+  });
+
   app.post(
     '/api/conversations/:conversationId/messages',
     { preHandler: auth },
