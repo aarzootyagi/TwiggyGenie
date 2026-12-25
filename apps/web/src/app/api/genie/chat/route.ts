@@ -1,16 +1,11 @@
 import { apiRequest, jsonOrError, trustedBrowserOrigin } from '@/lib/backend';
+import { createConfiguredModelAdapter, runAgentTurn, safeModelToolResult } from '@/lib/agent';
 import {
   openConversationState,
   sealConversationState,
   type ActiveConstraints,
   type ConversationState,
 } from '@/lib/conversation-state';
-import {
-  completeWithConfiguredModel,
-  runAgentTurn,
-  safeModelToolResult,
-  streamWithConfiguredModel,
-} from '@/lib/agent';
 import { callWithConstraints, withMcp, type ToolName } from '@/lib/mcp';
 
 export const runtime = 'nodejs';
@@ -160,6 +155,7 @@ export async function POST(request: Request) {
         const activeConstraints: ActiveConstraints = {
           ...storedState.activeConstraints,
         };
+        const model = await createConfiguredModelAdapter();
         let cart: unknown;
         let preview: unknown;
         const options: Array<{ restaurant: unknown; dishes: unknown[] }> = [];
@@ -182,8 +178,8 @@ export async function POST(request: Request) {
             message,
             constraints: activeConstraints,
             tools,
-            complete: completeWithConfiguredModel,
-            stream: streamWithConfiguredModel,
+            complete: model.complete,
+            stream: model.stream,
             onDelta: (text) => event(controller, { type: 'delta', text }),
             onToolStart: (name) => event(controller, { type: 'tool', name, status: 'running' }),
             onToolFinish: (name, toolResult, failed) => {

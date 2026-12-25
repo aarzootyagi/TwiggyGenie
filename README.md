@@ -95,30 +95,31 @@ Twiggy Genie is a food-ordering system made of three services on one shared Type
 
 Copy `.env.example` to `.env` and adjust as needed. Secrets are never committed.
 
-| Variable               | Purpose                                                                           | Default / notes                          |
-| ---------------------- | --------------------------------------------------------------------------------- | ---------------------------------------- |
-| `NODE_ENV`             | Runtime mode                                                                      | `development`                            |
-| `LOG_LEVEL`            | Pino log level                                                                    | `info`                                   |
-| `PORT`                 | Next.js web listen port                                                           | `3000`                                   |
-| `API_HOST`, `API_PORT` | API listen address                                                                | `0.0.0.0`, `4000`                        |
-| `MCP_HOST`, `MCP_PORT` | MCP listen address                                                                | `0.0.0.0`, `4001`                        |
-| `MCP_ALLOWED_HOSTS`    | Comma-separated Host header allowlist                                             | Loopback hosts for local development     |
-| `MCP_ALLOWED_ORIGINS`  | Comma-separated allowed Origin values                                             | `http://localhost:3000`                  |
-| `DATABASE_URL`         | Prisma/PostgreSQL application connection                                          | Compose local URL                        |
-| `TEST_DATABASE_URL`    | Test database connection                                                          | Separate test database                   |
-| `AUTH_SECRET`          | Required API configuration secret; opaque session/token values are hashed at rest | At least 32 characters; generate locally |
-| `EVAL_MODE`            | Enables evaluation-only routes when true                                          | `false`                                  |
-| `EVAL_SECRET`          | Required when `EVAL_MODE=true`                                                    | At least 32 characters; evaluation only  |
-| `WEB_ORIGIN`           | Allowed browser origin for API CORS and future origin checks                      | `http://localhost:3000`                  |
-| `API_URL`              | Server-side API base URL for the web app                                          | `http://localhost:4000`                  |
-| `MCP_URL`              | MCP endpoint URL                                                                  | `http://localhost:4001/mcp`              |
-| `NEXT_PUBLIC_APP_NAME` | Web app display name                                                              | `Twiggy Genie`                           |
-| `LLM_PROVIDER`         | Server-only chat-completions adapter                                              | `openai-compatible`                      |
-| `LLM_MODEL`            | Provider model ID                                                                 | Set to a model enabled for your account  |
-| `LLM_API_KEY`          | Server-only provider credential                                                   | Supply locally; never commit             |
-| `LLM_BASE_URL`         | OpenAI-compatible API base URL                                                    | `https://api.openai.com/v1`              |
+| Variable                | Purpose                                                                           | Default / notes                          |
+| ----------------------- | --------------------------------------------------------------------------------- | ---------------------------------------- |
+| `NODE_ENV`              | Runtime mode                                                                      | `development`                            |
+| `LOG_LEVEL`             | Pino log level                                                                    | `info`                                   |
+| `PORT`                  | Next.js web listen port                                                           | `3000`                                   |
+| `API_HOST`, `API_PORT`  | API listen address                                                                | `0.0.0.0`, `4000`                        |
+| `MCP_HOST`, `MCP_PORT`  | MCP listen address                                                                | `0.0.0.0`, `4001`                        |
+| `MCP_ALLOWED_HOSTS`     | Comma-separated Host header allowlist                                             | Loopback hosts for local development     |
+| `MCP_ALLOWED_ORIGINS`   | Comma-separated allowed Origin values                                             | `http://localhost:3000`                  |
+| `DATABASE_URL`          | Prisma/PostgreSQL application connection                                          | Compose local URL                        |
+| `TEST_DATABASE_URL`     | Test database connection                                                          | Separate test database                   |
+| `AUTH_SECRET`           | Required API configuration secret; opaque session/token values are hashed at rest | At least 32 characters; generate locally |
+| `EVAL_MODE`             | Enables evaluation-only routes when true                                          | `false`                                  |
+| `EVAL_SECRET`           | Required when `EVAL_MODE=true`                                                    | At least 32 characters; evaluation only  |
+| `WEB_ORIGIN`            | Allowed browser origin for API CORS and future origin checks                      | `http://localhost:3000`                  |
+| `API_URL`               | Server-side API base URL for the web app                                          | `http://localhost:4000`                  |
+| `MCP_URL`               | MCP endpoint URL                                                                  | `http://localhost:4001/mcp`              |
+| `NEXT_PUBLIC_APP_NAME`  | Web app display name                                                              | `Twiggy Genie`                           |
+| `TWIGGY_OPENCODE_LOCAL` | Opt-in local OpenCode adapter for development only                                | `false`; requires the local OpenCode app |
+| `LLM_PROVIDER`          | Server-only chat-completions adapter                                              | `openai-compatible`                      |
+| `LLM_MODEL`             | Provider model ID                                                                 | Set to a model enabled for your account  |
+| `LLM_API_KEY`           | Server-only provider credential                                                   | Supply locally; never commit             |
+| `LLM_BASE_URL`          | OpenAI-compatible API base URL                                                    | `https://api.openai.com/v1`              |
 
-The API and MCP services validate their environment at startup and fail fast with variable paths (never values). The web health route validates its required configuration when requested. Chat requests require all four `LLM_*` values; the provider key is read only by the server-side BFF. `.env.example` contains placeholders only. The same `AUTH_SECRET` must be supplied to API and web processes because it protects server-side conversation state; do not generate different values per process.
+The API and MCP services validate their environment at startup and fail fast with variable paths (never values). The web health route validates its required configuration when requested. Chat requests require all four `LLM_*` values when `TWIGGY_OPENCODE_LOCAL=false`; the provider key is read only by the server-side BFF. The optional OpenCode adapter is described in [`docs/LOCAL_OPENCODE.md`](docs/LOCAL_OPENCODE.md). It is disabled by default and rejected outside `NODE_ENV=development`. `.env.example` contains placeholders only. The same `AUTH_SECRET` must be supplied to API and web processes because it protects server-side conversation state; do not generate different values per process.
 
 Compose-only local database settings are `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `POSTGRES_TEST_DB`, and `POSTGRES_PORT`. `COMPOSE_PROJECT_NAME` and `POSTGRES_VOLUME_NAME` can be overridden to isolate a Compose project/volume; the defaults preserve the normal local project. Keep the local database password out of production. `MCP_SERVER_NAME` and `MCP_SERVER_VERSION` are optional MCP metadata settings (defaults: `twiggy-genie` and `0.1.0`).
 

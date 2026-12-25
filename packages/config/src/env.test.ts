@@ -61,10 +61,15 @@ describe('environment validation', () => {
       PORT: 3000,
       API_URL: 'http://localhost:4000',
       NEXT_PUBLIC_APP_NAME: 'Twiggy Genie',
+      TWIGGY_OPENCODE_LOCAL: false,
     });
     expect(loadWebEnv({ PORT: '3188' }).PORT).toBe(3188);
     expect(() => loadWebEnv({ PORT: '70000' })).toThrow(EnvValidationError);
     expect(webEnv.LLM_PROVIDER).toBeUndefined();
+    expect(loadWebEnv({ TWIGGY_OPENCODE_LOCAL: 'true' }).TWIGGY_OPENCODE_LOCAL).toBe(true);
+    expect(() => loadWebEnv({ NODE_ENV: 'production', TWIGGY_OPENCODE_LOCAL: 'true' })).toThrow(
+      /TWIGGY_OPENCODE_LOCAL/,
+    );
     expect(
       loadWebEnv({
         LLM_PROVIDER: 'openai-compatible',
