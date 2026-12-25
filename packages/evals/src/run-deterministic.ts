@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
@@ -7,6 +8,7 @@ import {
   DATASET_ARCHIVE_SHA256,
   EXPECTED_DATASET_FILE_SHA256,
   createPrismaClient,
+  fetchDatasetArchive,
   importCatalogue,
   loadCatalogueDataset,
   type PrismaClient,
@@ -28,6 +30,7 @@ import { planIntent } from './planner.js';
 const root = path.resolve(import.meta.dirname, '../../..');
 const sourceDir = path.join(root, 'data/source/twiggy_genie_v1');
 const intentPath = path.join(sourceDir, 'intents.json');
+const archivePath = path.join(root, 'data/source/twiggy_genie_v1.zip');
 const outputDir = path.join(root, 'docs/reports');
 const defaultOutputPath = path.join(outputDir, 'evaluation-2026-12-25.json');
 const evalSecret = randomBytes(32).toString('base64url');
@@ -87,6 +90,40 @@ function assertIntents(value: unknown): DatasetIntent[] {
 
 function sha256(filePath: string): string {
   return createHash('sha256').update(fs.readFileSync(filePath)).digest('hex');
+}
+
+async function loadDatasetIntents(): Promise<{ digest: string; intents: DatasetIntent[] }> {
+  if (!fs.existsSync(archivePath)) {
+    await fetchDatasetArchive({
+      archivePath,
+      expectedSha256: DATASET_ARCHIVE_SHA256,
+      repoRoot: root,
+    });
+  }
+  if (sha256(archivePath) !== DATASET_ARCHIVE_SHA256) {
+    throw new Error('Dataset archive checksum differs from the pinned twiggy_genie_v1 source.');
+  }
+
+  let text: string;
+  if (fs.existsSync(intentPath)) {
+    text = fs.readFileSync(intentPath, 'utf8');
+  } else {
+    const extraction = spawnSync('unzip', ['-p', archivePath, 'twiggy_genie_v1/intents.json'], {
+      encoding: 'utf8',
+      maxBuffer: 4 * 1024 * 1024,
+    });
+    if (extraction.status !== 0 || extraction.stdout.length === 0) {
+      throw new Error('Could not read intents.json from the checksum-verified dataset archive.');
+    }
+    text = extraction.stdout;
+  }
+
+  const digest = createHash('sha256').update(text).digest('hex');
+  const expectedDigest = '9135aee90a94cc974c912253203610d96d07e3c94f9afa4b1b42bd012df0a2bc';
+  if (digest !== expectedDigest) {
+    throw new Error('Dataset intents checksum differs from the inspected twiggy_genie_v1 source.');
+  }
+  return { digest, intents: assertIntents(JSON.parse(text) as unknown) };
 }
 
 async function availablePort(): Promise<number> {
@@ -385,14 +422,7 @@ async function executeIntent(
 
 async function main() {
   const databaseUrl = requireDedicatedTestDatabase();
-  if (!fs.existsSync(intentPath))
-    throw new Error(`Dataset intents file was not found: ${intentPath}`);
-  const intentDigest = sha256(intentPath);
-  const intents = assertIntents(JSON.parse(fs.readFileSync(intentPath, 'utf8')) as unknown);
-  const expectedIntentDigest = '9135aee90a94cc974c912253203610d96d07e3c94f9afa4b1b42bd012df0a2bc';
-  if (intentDigest !== expectedIntentDigest) {
-    throw new Error('Dataset intents checksum differs from the inspected twiggy_genie_v1 source.');
-  }
+  const { digest: intentDigest, intents } = await loadDatasetIntents();
 
   const prisma = createPrismaClient(databaseUrl);
   let api: Awaited<ReturnType<typeof buildApiApp>> | undefined;
@@ -403,7 +433,7 @@ async function main() {
     await resetAllTestData(prisma as unknown as Parameters<typeof resetAllTestData>[0]);
     const dataset = loadCatalogueDataset({
       sourceDir,
-      archivePath: path.join(root, 'data/source/twiggy_genie_v1.zip'),
+      archivePath,
       expectedArchiveSha256: DATASET_ARCHIVE_SHA256,
       expectedFileSha256: EXPECTED_DATASET_FILE_SHA256,
     });
