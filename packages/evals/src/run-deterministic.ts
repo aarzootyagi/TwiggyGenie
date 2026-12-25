@@ -593,7 +593,11 @@ async function main() {
       ? path.resolve(process.env.EVAL_REPORT_PATH)
       : defaultOutputPath;
     fs.mkdirSync(path.dirname(outputPath), { recursive: true });
-    const reportText = await prettier.format(JSON.stringify(report), { parser: 'json' });
+    const prettierOptions = await prettier.resolveConfig(outputPath);
+    const reportText = await prettier.format(JSON.stringify(report), {
+      ...prettierOptions,
+      parser: 'json',
+    });
     fs.writeFileSync(outputPath, reportText, { mode: 0o600 });
     console.log(
       JSON.stringify({
