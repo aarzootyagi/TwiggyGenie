@@ -6,6 +6,8 @@ This adapter is disabled by default. It is a local-development integration, not 
 
 The integration uses the documented `@opencode/client` 2.6.7 package and `@opencode/client/service` helpers. It calls `Service.discover()` and, if a healthy registered service exists, passes `Service.headers(endpoint)` directly into the client. TwiggyGenie does not inspect, extract, persist, or log the OpenCode service authentication material or provider OAuth credentials. It does not start, stop, or reconfigure OpenCode.
 
+The exact model selector is `providerID: "openai"`, `id: "gpt-6-luna"`, `variant: "medium"`. This is a server-side constant, not user/model-controlled input.
+
 The service URL is checked before client creation and before each HTTP request. Only HTTP(S) URLs with literal IPv4 `127.0.0.0/8` or IPv6 `::1` hosts are accepted; redirects are rejected. Requests have a 30-second timeout and at most two attempts for safe, stateless generation requests. Missing or invalid local service/model state returns a sanitized error.
 
 ## Bounded tool bridge
@@ -27,7 +29,7 @@ Each BFF chat request creates a fresh adapter instance and sends only the authen
 
 When enabled, the current authenticated TwiggyGenie conversation, user message, and bounded MCP results are included in a prompt sent through the existing OpenCode model connection. OpenCode keeps its OAuth credentials and communicates with its configured provider. Review OpenCode and provider retention/plan terms before use. This adapter does not add an API key, provider account, or TwiggyGenie credential copy.
 
-The HTTP API is experimental in OpenCode 2.6.7. A future OpenCode version may change it. This integration has mock/unit coverage; a successful live GPT-6 Luna request is not claimed until tested against the user's real OpenCode service. It remains off until the operator opts in.
+The HTTP API is experimental in OpenCode 2.6.7. A future OpenCode version may change it. Unit tests use a mocked client; a user-approved runtime smoke check also verified the configured model metadata and a real GPT-6 Luna Medium response, plus natural-language search, multi-turn context, and preview against an authenticated MCP service using disposable test data. This does not establish a provider SLA or production readiness. It remains off until the operator opts in.
 
 ## Verification
 
