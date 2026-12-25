@@ -11,7 +11,7 @@ Twiggy Genie is a food-ordering system made of three services on one shared Type
 | `packages/domain` (`@twiggy/domain`) | Shared commerce policies, schemas, and repository contracts  | Phase 2 complete; unit tested                                 |
 | `packages/db` (`@twiggy/db`)         | Prisma schema, import pipeline, and PostgreSQL repositories  | Phase 2 complete; integration tested                          |
 
-**Current phase:** Phase 7 deterministic evaluation and hardening are complete; Phase 8 has not started. The authenticated web BFF uses a configurable OpenAI-compatible LLM and the official MCP SDK; the model cannot access order placement, and preview confirmation IDs stay encrypted in owner-scoped server-side state. No live provider is configured. Phase 6 browser verification uses a scripted test-only model; Phase 7's separate 40-intent evaluation uses a deterministic lexical planner against real local API, authenticated MCP, and PostgreSQL services, not a live model. It passed 37/40 rubric checks with zero observed policy violations; three source-intent/catalogue mismatches remain. Provider usage and cost are not measured. See [`docs/EVALUATION.md`](docs/EVALUATION.md), [`docs/DEVELOPMENT_PLAN.md`](docs/DEVELOPMENT_PLAN.md), and [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+**Current phase:** Phase 8 deployment preparation and handoff are in progress. No public deployment has been performed. The authenticated web BFF uses a configurable OpenAI-compatible LLM and the official MCP SDK; the model cannot access order placement, and preview confirmation IDs stay encrypted in owner-scoped server-side state. No live provider is configured. Phase 6 browser verification uses a scripted test-only model; Phase 7's separate 40-intent evaluation uses a deterministic lexical planner against real local API, authenticated MCP, and PostgreSQL services, not a live model. It passed 37/40 rubric checks with zero observed policy violations; three source-intent/catalogue mismatches remain. Provider usage and cost are not measured. See [`docs/EVALUATION.md`](docs/EVALUATION.md), [`docs/DEVELOPMENT_PLAN.md`](docs/DEVELOPMENT_PLAN.md), and [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ## Stack
 
@@ -68,7 +68,15 @@ Twiggy Genie is a food-ordering system made of three services on one shared Type
    npm run db:migrate
    ```
 
-5. Start the services:
+5. Import the verified catalogue and seed the city rows:
+
+   ```bash
+   npm run db:import
+   ```
+
+   This downloads the pinned archive if it is absent, verifies its checksum, validates source files, and transactionally imports the 120 restaurants and 3,000 dishes. The archive is not committed because its license is not established.
+
+6. Start the services:
 
    ```bash
    npm run dev
@@ -80,7 +88,7 @@ Twiggy Genie is a food-ordering system made of three services on one shared Type
 | ----------- | --------------------------- | --------------------------- |
 | Web         | `http://localhost:3000`     | `GET /api/health`           |
 | API         | `http://localhost:4000`     | `GET /health`, `GET /ready` |
-| MCP service | `http://localhost:4001`     | `GET /health`               |
+| MCP service | `http://localhost:4001`     | `GET /health`, `GET /ready` |
 | PostgreSQL  | `localhost:5432` by default | `docker compose ps`         |
 
 ## Configuration
@@ -91,6 +99,7 @@ Copy `.env.example` to `.env` and adjust as needed. Secrets are never committed.
 | ---------------------- | --------------------------------------------------------------------------------- | ---------------------------------------- |
 | `NODE_ENV`             | Runtime mode                                                                      | `development`                            |
 | `LOG_LEVEL`            | Pino log level                                                                    | `info`                                   |
+| `PORT`                 | Next.js web listen port                                                           | `3000`                                   |
 | `API_HOST`, `API_PORT` | API listen address                                                                | `0.0.0.0`, `4000`                        |
 | `MCP_HOST`, `MCP_PORT` | MCP listen address                                                                | `0.0.0.0`, `4001`                        |
 | `MCP_ALLOWED_HOSTS`    | Comma-separated Host header allowlist                                             | Loopback hosts for local development     |
@@ -103,14 +112,13 @@ Copy `.env.example` to `.env` and adjust as needed. Secrets are never committed.
 | `WEB_ORIGIN`           | Allowed browser origin for API CORS and future origin checks                      | `http://localhost:3000`                  |
 | `API_URL`              | Server-side API base URL for the web app                                          | `http://localhost:4000`                  |
 | `MCP_URL`              | MCP endpoint URL                                                                  | `http://localhost:4001/mcp`              |
-| `NEXT_PUBLIC_API_URL`  | Browser-visible API URL; no secrets allowed                                       | `http://localhost:4000`                  |
 | `NEXT_PUBLIC_APP_NAME` | Web app display name                                                              | `Twiggy Genie`                           |
 | `LLM_PROVIDER`         | Server-only chat-completions adapter                                              | `openai-compatible`                      |
 | `LLM_MODEL`            | Provider model ID                                                                 | Set to a model enabled for your account  |
 | `LLM_API_KEY`          | Server-only provider credential                                                   | Supply locally; never commit             |
 | `LLM_BASE_URL`         | OpenAI-compatible API base URL                                                    | `https://api.openai.com/v1`              |
 
-The API and MCP services validate their environment at startup and fail fast with variable paths (never values). The web health route validates its required public configuration when requested. Chat requests require all four `LLM_*` values; the provider key is read only by the server-side BFF. `.env.example` contains placeholders only.
+The API and MCP services validate their environment at startup and fail fast with variable paths (never values). The web health route validates its required configuration when requested. Chat requests require all four `LLM_*` values; the provider key is read only by the server-side BFF. `.env.example` contains placeholders only. The same `AUTH_SECRET` must be supplied to API and web processes because it protects server-side conversation state; do not generate different values per process.
 
 ## Database and tests
 
@@ -130,7 +138,13 @@ npm run test:e2e
 npm run build
 ```
 
-`npm test` runs domain, API, MCP, agent, and PostgreSQL integration tests, including the deterministic scripted-agent flow against real API + authenticated MCP + PostgreSQL. It requires PostgreSQL and migrated test tables: start the database and run `npm run db:migrate:test` first. Integration suites reset the dedicated test database tables; do not point `TEST_DATABASE_URL` at a database containing user data. `npm run test:e2e` first builds shared packages, then starts isolated API, MCP, and Next.js development servers on ports 4102, 4103, and 3100. Playwright verifies browser-to-PostgreSQL signup/login, search/menu/cart edits, preview/confirmation, high-value approval, tracking/cancellation, policy restrictions, session loading, and profile-dialog accessibility. The E2E global setup resets and seeds only `TEST_DATABASE_URL`; the config refuses any database other than the local `twiggy_genie_test`. This suite uses a deterministic scripted model and real API/MCP/PostgreSQL services, not mocked API/SSE and not a live model. It also requires the test database migration (`npm run db:migrate:test`) and Playwright Chromium to be installed.
+For a clean checkout walkthrough and exact verified commands, see [`docs/SETUP.md`](docs/SETUP.md).
+
+`npm test` runs domain, API, MCP, agent, and PostgreSQL integration tests, including the deterministic scripted-agent flow against real API + authenticated MCP + PostgreSQL. It requires PostgreSQL and migrated test tables: start the database and run `npm run db:migrate:test` first. Integration suites reset the dedicated test database tables; do not point `TEST_DATABASE_URL` at a database containing user data. `npm run test:e2e` first builds shared packages, then starts isolated API, MCP, and Next.js development servers on ports 4102, 4103, and 3100. Playwright verifies browser-to-PostgreSQL signup/login, search/menu/cart edits, preview/confirmation, high-value approval, tracking/cancellation, policy restrictions, session loading, and profile-dialog accessibility. The E2E global setup resets and seeds only `TEST_DATABASE_URL`; the config refuses any database other than the local `twiggy_genie_test`. This suite uses a deterministic scripted model and real API/MCP/PostgreSQL services, not mocked API/SSE and not a live model. It also requires the test database migration (`npm run db:migrate:test`) and Playwright Chromium:
+
+```bash
+npx playwright install chromium
+```
 
 Import or refresh the catalogue:
 
@@ -181,9 +195,17 @@ Phase 5 validation observed on 2026-12-24: 133 tests passed across 23 files, inc
 
 Phase 6 validation observed on 2026-12-24: 5 Playwright browser E2E tests passed against the dedicated local PostgreSQL test database, real API, and authenticated MCP service. Coverage includes signup/login/session handling, search and menu, multi-turn quantity edit and dish replacement, pre-placement preview, confirmed order placement, high-value approval, tracking/cancellation, diet/allergen/budget blocking, and keyboard/focus/dialog accessibility checked with axe-core. The test provider is scripted and test-only; no live-model execution or deployment is claimed. The E2E setup resets only the explicitly guarded local `twiggy_genie_test` database. See [`docs/DEVELOPMENT_PLAN.md`](docs/DEVELOPMENT_PLAN.md) for the phase record.
 
+## Deployment readiness and limitations
+
+Local build and service verification are not production deployment. No public service, cloud resource, provider account, or paid service has been created. The repository currently has no container images or deployment manifests. [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) documents the required architecture, runtime configuration, migration/import process, backups, health checks, and go-live gates. Production use still needs infrastructure, a security/operations review, multi-instance state/rate-limit design, monitored backups, and configured model credentials if LLM chat is desired.
+
 ## Security
 
-See [`docs/SECURITY.md`](docs/SECURITY.md) for the current baseline, Phase 1 controls, and planned mitigations. This project is not yet suitable for production use.
+See [`docs/SECURITY.md`](docs/SECURITY.md) for the threat model and residual risks. The application is not certified or currently deployed for production.
+
+## Handoff
+
+See [`docs/HANDOFF.md`](docs/HANDOFF.md) for the final local validation, commands, evaluation, limitations, and deployment status. The public source repository is [github.com/aarzootyagi/TwiggyGenie](https://github.com/aarzootyagi/TwiggyGenie); there are no live web or MCP URLs.
 
 ## Repository
 

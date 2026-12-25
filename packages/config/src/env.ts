@@ -100,6 +100,7 @@ export const mcpEnvSchema = baseEnvSchema.extend({
 });
 
 export const webEnvSchema = baseEnvSchema.extend({
+  PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   API_URL: httpUrlSchema.default('http://localhost:4000'),
   MCP_URL: httpUrlSchema.default('http://localhost:4001/mcp'),
   WEB_ORIGIN: httpUrlSchema.default('http://localhost:3000'),

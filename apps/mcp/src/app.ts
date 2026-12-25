@@ -496,6 +496,17 @@ export async function buildMcpApp(options: McpAppOptions = {}) {
     service: 'mcp',
     version: env.MCP_SERVER_VERSION,
   }));
+  app.get('/ready', async (_request, reply) => {
+    try {
+      await prisma.$queryRaw`SELECT 1`;
+      return { status: 'ok', service: 'mcp', database: 'ok' };
+    } catch (error) {
+      app.log.error({ err: error }, 'database readiness check failed');
+      return reply
+        .code(503)
+        .send({ status: 'unavailable', service: 'mcp', database: 'unavailable' });
+    }
+  });
 
   await app.register(rateLimit, {
     global: true,

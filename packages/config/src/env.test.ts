@@ -58,9 +58,12 @@ describe('environment validation', () => {
 
     const webEnv = loadWebEnv({});
     expect(webEnv).toMatchObject({
+      PORT: 3000,
       API_URL: 'http://localhost:4000',
       NEXT_PUBLIC_APP_NAME: 'Twiggy Genie',
     });
+    expect(loadWebEnv({ PORT: '3188' }).PORT).toBe(3188);
+    expect(() => loadWebEnv({ PORT: '70000' })).toThrow(EnvValidationError);
     expect(webEnv.LLM_PROVIDER).toBeUndefined();
     expect(
       loadWebEnv({

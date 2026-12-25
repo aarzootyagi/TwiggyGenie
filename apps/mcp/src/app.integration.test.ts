@@ -168,6 +168,16 @@ afterAll(async () => {
 });
 
 describe('official Streamable HTTP MCP transport', () => {
+  it('reports liveness and verifies database readiness separately', async () => {
+    const health = await app.inject({ method: 'GET', url: '/health' });
+    const ready = await app.inject({ method: 'GET', url: '/ready' });
+
+    expect(health.statusCode).toBe(200);
+    expect(health.json()).toMatchObject({ status: 'ok', service: 'mcp' });
+    expect(ready.statusCode).toBe(200);
+    expect(ready.json()).toMatchObject({ status: 'ok', service: 'mcp', database: 'ok' });
+  });
+
   it('requires a valid Bearer token and rejects disallowed Host and Origin headers', async () => {
     const noToken = await fetch(`${baseUrl}/mcp`, {
       method: 'POST',

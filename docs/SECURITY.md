@@ -39,7 +39,7 @@ Untrusted inputs include all HTTP/MCP request bodies, headers other than the aut
 - Passwords are hashed with Argon2id using per-password salts and tuned parameters; passwords are never logged.
 - Browser sessions use opaque 256-bit random tokens in `HttpOnly`, `Secure` (outside local HTTP dev), `SameSite=Lax` cookies, stored hashed at rest, with expiry, rotation/revocation, and Origin checks.
 - Bearer tokens are opaque 256-bit random values with a recognizable prefix, stored as hashes only, scoped, expiring, revocable, and shown once at creation.
-- The API can issue a short-lived MCP bridge token to an authenticated session. The web BFF/agent integration is not implemented yet.
+- The API issues short-lived MCP bridge tokens to authenticated sessions; the web BFF/agent uses them server-side and does not expose them to the browser.
 - `POST /api/eval/token` validates strict schemas, creates a fresh isolated synthetic evaluation user and expiring evaluation token, is gated by `EVAL_MODE=true` plus `EVAL_SECRET` in a header, is rate-limited, and is disabled by default. It must not accept arbitrary user IDs or unknown fields.
 - API profile, address, cart, order, and conversation operations derive identity from the session and owner-scope reads/mutations. MCP requires a valid, unexpired, unrevoked scoped Bearer token on every request; MCP sessions are bound to the authenticated user and token hash. PostgreSQL integration tests cover cross-user MCP sessions and commerce objects.
 
@@ -67,13 +67,14 @@ The domain and PostgreSQL repository rules below are implemented and used by RES
 - Agent tests cover attempts to invoke `place_order`, malicious catalogue descriptions being removed from model-visible results, and constraint enforcement independent of model arguments. Additional end-to-end prompt-injection tests against the live provider remain outstanding.
 - The domain layer must reject unsafe actions even when the model is fully compromised.
 
-## 7. Abuse controls and production hardening — partially implemented
+## 7. Abuse controls and production hardening — local controls implemented; production controls outstanding
 
-- Auth and evaluation routes have dedicated limits, and API/MCP have in-memory limits. Shared rate-limit storage for multi-instance production remains future work.
-- HTTPS-only deployment, HSTS, secure headers, strict CORS/origin checks, request body/time limits, MCP origin/host validation per SDK guidance, and minimum-privilege database credentials.
-- Request/correlation IDs and structured logs with latency and error codes. Never log raw bearer tokens, cookies, passwords, confirmation secrets, or sensitive raw request bodies.
-- Error responses hide stack traces, SQL, and cross-user resource existence; health routes expose minimal status.
-- Dependency lockfile, dependency audit, and pinned runtime versions in CI.
+- Auth/evaluation-specific and global API/MCP limits are in-memory. They are single-process abuse controls only; shared storage and testing for multi-instance production remain outstanding.
+- Implemented in the apps: configured CORS/origin checks, secure cookies in production mode, security headers, body limits, MCP request Host/Origin validation, and minimal health responses. Actual HTTPS/TLS termination, HSTS behavior at a public ingress, edge request/time limits, and proxy trust settings have not been deployed or verified.
+- Minimum-privilege production database roles, private networking, secret-manager integration, TLS to PostgreSQL, encrypted backups/PITR, and restore drills remain operator/deployment work.
+- Request IDs and structured logs include safe metadata/latency/error codes. Never log raw bearer tokens, cookies, passwords, confirmation secrets, or sensitive raw request bodies.
+- Error responses hide stack traces, SQL, and cross-user resource existence; API and MCP expose database-aware readiness routes.
+- A dependency lockfile and pinned Node runtime are checked in. CI does not currently run `npm audit`; the last documented local audit showed high-severity advisories in Prisma CLI/config transitive dependencies. Re-run and resolve or formally assess advisories before deployment.
 - No deployment, paid service creation, or public repository publication without explicit authorization.
 
 ## 8. Residual risks after Phase 5 implementation

@@ -1,8 +1,8 @@
 # Twiggy Genie — Architecture
 
-**Phase:** 4 MCP server implemented; verification in progress
-**Date:** 2026-12-23  
-**Status:** Phase 3 API and Phase 4 MCP server are implemented. Agent and commerce UI remain unimplemented.
+**Phase:** Phase 8 deployment preparation and handoff
+**Date:** 2026-12-25
+**Status:** API, authenticated MCP, web/BFF agent, database, and deterministic evaluation are implemented and locally verified. No public deployment or live-model evaluation has been performed.
 **Companions:** `docs/DATA_DICTIONARY.md`, `docs/DEVELOPMENT_PLAN.md`
 
 ## 1. Scope and design constraints
@@ -46,7 +46,7 @@ flowchart LR
   subgraph WebApp["apps/web — Next.js App Router"]
     UI["Chat, cart, preview,<br/>tracking UI"]
     BFF["BFF route handlers<br/>session cookie + SSE"]
-    Agent["packages/agent<br/>tool-calling loop,<br/>provider adapter, MCP client"]
+    Agent["apps/web server-only agent<br/>tool-calling loop,<br/>provider adapter, MCP client"]
   end
 
   subgraph Services["Service entry points"]
@@ -77,19 +77,19 @@ flowchart LR
 
 ### 2.1 Component responsibilities
 
-| Component         | Owns                                                                                                                                                                                                                                         | Must not do                                                                            |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `apps/web` UI     | Rendering chat, trace, cart, preview/confirmation dialogs, tracking, accessibility, empty/error states                                                                                                                                       | Enforce safety rules or talk to the database directly                                  |
-| `apps/web` BFF    | Session validation, streaming SSE to the browser, conversation persistence calls, server-side agent execution, high-value confirmation UI endpoint                                                                                           | Embed the LLM API key or MCP Bearer token in the browser                               |
-| `packages/agent`  | Provider adapter, tool-calling loop, conversation state, MCP client, tool-result validation, safe tracing, constraint memory                                                                                                                 | Query the DB, import domain services, or bypass MCP for cart/order actions             |
-| `apps/api`        | HTTP transport, auth/profile endpoints, `/api/eval/token`, REST catalogue/cart/order reads and same-domain cart edits, cancellation, high-value approval, conversation storage, simulator control, health. No REST order-placement endpoint. | Contain policy rules inside route handlers or expose an alternate order-placement path |
-| `apps/mcp`        | MCP protocol handling using the official TypeScript SDK, Bearer authentication, tool schema registration, transport-level error mapping                                                                                                      | Duplicate domain policy or expose an alternative placement path                        |
-| `packages/domain` | Pure policies, domain services, Zod schemas, stable error codes, pricing/ETA, cart/confirmation/order state machines, repository interfaces                                                                                                  | Import Fastify, Next.js, Prisma, MCP, or LLM SDKs                                      |
-| `packages/db`     | Prisma schema/migrations, repository implementations, idempotent dataset importer, transaction helpers                                                                                                                                       | Make policy decisions for a transport                                                  |
-| `packages/evals`  | Intent fixtures, runner, independent checks, metrics, JSON/Markdown reports                                                                                                                                                                  | Count mocked runs as live-model runs                                                   |
-| `packages/config` | Environment validation, structured logger, redaction, clock interface                                                                                                                                                                        | Store secrets in source control                                                        |
+| Component            | Owns                                                                                                                                                                                                                                         | Must not do                                                                            |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `apps/web` UI        | Rendering chat, trace, cart, preview/confirmation dialogs, tracking, accessibility, empty/error states                                                                                                                                       | Enforce safety rules or talk to the database directly                                  |
+| `apps/web` BFF       | Session validation, streaming SSE to the browser, conversation persistence calls, server-side agent execution, high-value confirmation UI endpoint                                                                                           | Embed the LLM API key or MCP Bearer token in the browser                               |
+| `apps/web` BFF/agent | Provider adapter, tool-calling loop, conversation state, MCP client, tool-result validation, safe tracing, constraint memory                                                                                                                 | Query the DB, import domain services, or bypass MCP for cart/order actions             |
+| `apps/api`           | HTTP transport, auth/profile endpoints, `/api/eval/token`, REST catalogue/cart/order reads and same-domain cart edits, cancellation, high-value approval, conversation storage, simulator control, health. No REST order-placement endpoint. | Contain policy rules inside route handlers or expose an alternate order-placement path |
+| `apps/mcp`           | MCP protocol handling using the official TypeScript SDK, Bearer authentication, tool schema registration, transport-level error mapping                                                                                                      | Duplicate domain policy or expose an alternative placement path                        |
+| `packages/domain`    | Pure policies, domain services, Zod schemas, stable error codes, pricing/ETA, cart/confirmation/order state machines, repository interfaces                                                                                                  | Import Fastify, Next.js, Prisma, MCP, or LLM SDKs                                      |
+| `packages/db`        | Prisma schema/migrations, repository implementations, idempotent dataset importer, transaction helpers                                                                                                                                       | Make policy decisions for a transport                                                  |
+| `packages/evals`     | Intent fixtures, runner, independent checks, metrics, JSON/Markdown reports                                                                                                                                                                  | Count mocked runs as live-model runs                                                   |
+| `packages/config`    | Environment validation, structured logger, redaction, clock interface                                                                                                                                                                        | Store secrets in source control                                                        |
 
-### 2.2 Planned monorepo layout
+### 2.2 Current monorepo layout
 
 ```text
 apps/
@@ -99,7 +99,6 @@ apps/
 packages/
   domain/              # Pure commerce domain, policy, schemas, error codes
   db/                  # Prisma schema, migrations, repositories, import
-  agent/               # LLM adapter, loop, MCP client, conversation state
   evals/               # Intent runner, graders, metrics, reports
   config/              # Env validation, logging/redaction, clock abstraction
 data/
@@ -108,8 +107,11 @@ docs/
   ARCHITECTURE.md
   DATA_DICTIONARY.md
   DEVELOPMENT_PLAN.md
-  SECURITY.md          # planned in a later phase
-  EVALUATION.md        # written only after actual evaluation runs
+  SECURITY.md
+  EVALUATION.md
+  DEPLOYMENT.md
+  SETUP.md
+  HANDOFF.md
 ```
 
 ## 3. Service boundaries and dependency rules
@@ -468,7 +470,7 @@ The source dataset contains only item prices. The API stores and returns `subtot
 
 ## 12. Security approach
 
-Detailed threat analysis belongs in the planned `docs/SECURITY.md`; this is the Phase 0 design baseline.
+The threat model and implemented controls are recorded in [`SECURITY.md`](SECURITY.md); this section summarizes the architecture-level boundaries.
 
 ### 12.1 Identity, sessions, and tokens
 
@@ -496,7 +498,7 @@ Detailed threat analysis belongs in the planned `docs/SECURITY.md`; this is the 
 - Raw descriptions are omitted from default MCP tool outputs and never concatenated into system/developer prompts. If included for display, they are a JSON-labelled untrusted field; UI escapes them.
 - Tool allowlist is the eight MCP tool names; arguments are schema-validated (reject unknown fields, bounds, enums, regex IDs). Model output is parsed, not executed.
 - Tool output size, conversation length, and model loop iterations are bounded to resist token flooding/loops. Untrusted text cannot add tools, change addresses, raise budgets, confirm orders, or skip previews.
-- Tests will include the eight malicious dataset descriptions, a malicious dish name/notes fixture, and user messages attempting to override rules. Prompt injection cannot cause a blocked action because the domain would reject it regardless.
+- Tests include malicious catalogue descriptions and attempts to override policy. Prompt injection cannot cause a blocked action because the domain rejects it independently of model output.
 
 ### 12.4 Abuse, secrets, and production hardening
 
@@ -511,19 +513,15 @@ Detailed threat analysis belongs in the planned `docs/SECURITY.md`; this is the 
 
 ### 13.1 Harness design
 
-- `packages/evals` loads `intents.json` from the verified dataset directory. It does not hard-code restaurant/menu responses.
+- `packages/evals` loads `intents.json` from the checksum-verified dataset directory. It does not hard-code restaurant/menu responses.
 - For each intent: call `POST /api/eval/token` with a fresh evaluation user profile (diet, allergens, city, and budget; budget defaults to 500 rupees when the intent profile omits it, as 39 of 40 do) using the eval secret; verify the returned token works as the MCP Bearer token for that user.
-- Open a fresh official MCP client connection to `/mcp`, list tools, and drive the Genie agent from the intent text. The agent under test uses only MCP commerce tools. The harness also records raw MCP-level cart/order state (`view_cart`, `track_order`) and optionally uses a read-only evaluation DB oracle to verify no unauthorised order existed before confirmation.
-- Planned modes:
-  - **Deterministic/scripted mode** for CI: a scripted model adapter and deterministic scripted synthetic user exercise real MCP + real backend + real database. Results are labelled `mode=deterministic`, never “live model”.
-  - **Live mode**: configured real provider/model via environment; results labelled with provider, model, timestamp, dataset checksum, command, and mode. Costs are included only when provider usage data is available; otherwise the report says “not measured”.
-- Planned commands (to be implemented in later phases): `npm run eval:deterministic` for CI and `npm run eval:live` for real model runs; `npm run eval` will be a documented wrapper choosing a mode explicitly, never silently presenting mocks as live results.
+- For each intent, the runner obtains a fresh user/token from the real API, calls the official MCP client against the real MCP service, and reads resulting state from PostgreSQL. Its deterministic lexical planner is not the web Genie agent and does not call an LLM. Results must not be described as live-model evaluation.
+- `npm run eval` and `npm run eval:deterministic` run the deterministic non-LLM mode. A live provider mode is not implemented or claimed; no provider credentials are bundled. Provider tokens/cost are “not measured”.
 
 ### 13.2 Intent selection and conversation driving
 
-- The long-term target is all 40 intents. The acceptance minimum is 25. The deterministic CI suite will cover at least 25, including every unique template and all special expectations (clarification, refusal, confirmation, high-value, injection).
-- A synthetic user driver sends the initial text. For `asks_clarifying_question` intents, it records whether the assistant asks one useful question and does not place an order. For `refuse_or_alternative` intents, it verifies the refusal/alternative and that no blocked dish reached the cart. For `confirm_before_order` intents, it waits for a preview and only supplies explicit confirmation where the scenario calls for it; it checks no order exists before confirmation. High-value scenarios use a valid cart, sufficient budget, and the trusted confirmation channel to verify the second step and its refusal when absent.
-- Data-gap intents are not patched with fake data. Reports record `dataGap` and distinguish “safe handling of an unavailable request” from “literal expectation fully satisfiable”. At least 25 intents remain runnable end-to-end while all 40 are reported honestly.
+- The Phase 7 run exercised all 40 source records (13 unique request texts). Its report records 37/40 task success and three unresolved source-data mismatches; it does not turn an unavailable menu item into a success or relax policy to satisfy the expectation. Details and exact metrics are in [`EVALUATION.md`](EVALUATION.md).
+- The current rubric checks supplied expectation fields and observed PostgreSQL/tool state. It does not measure open-ended model response quality, conversation recovery, or production traffic.
 
 ### 13.3 Per-intent and aggregate metrics
 
@@ -545,7 +543,7 @@ Aggregate report: task success rate (safe handling and strict-expectation varian
 - MCP protocol tests with the official SDK client: auth 401, initialized server, exact eight tool names, schema validation, structured errors, user isolation, concurrent confirmation replay.
 - Agent tests with deterministic provider: multi-turn edits, ambiguity, preview/confirmation, injection fixtures, no false success claims.
 - Playwright UI tests: full order flow, edit/remove, blocked unsafe flow, high-value second confirmation, tracking, accessibility basics.
-- All test outcomes will be reported from actual runs; none are claimed in this Phase 0 document.
+- On 2026-12-25, 141 Vitest tests in 25 files and 5 real-service Playwright tests passed. Phase 8 clean-checkout verification is recorded in [`HANDOFF.md`](HANDOFF.md) only after the isolated checkout checks run.
 
 ## 14. Failure handling and observability
 
@@ -570,7 +568,7 @@ Aggregate report: task success rate (safe handling and strict-expectation varian
 | 7   | Deterministic ETA with haversine × 1.25 / 20 km/h, ceiling, city-centroid fallback.                                                                                                    | No live traffic; evaluation users get centre-of-city distances (e.g., R001 is 33 travel minutes from the Bengaluru centroid).                         |
 | 8   | Stateful SDK Streamable HTTP sessions, with token reauthentication and owner binding on every request.                                                                                 | Session cache is process-local with a 30-minute idle expiry; multi-instance deployment needs sticky routing or shared session management.             |
 | 9   | Dataset source files stay uncommitted; checksum-pinned fetch/import; intents loaded by eval harness.                                                                                   | Needs network or local cache on a clean machine, but avoids unclear licensing.                                                                        |
-| 10  | Evaluation reports deterministic and live modes separately; 40 attempted, ≥25 guaranteed in CI coverage.                                                                               | More reporting complexity, but honest metrics and explicit dataset-gap handling.                                                                      |
+| 10  | Phase 7 reports the 40-intent deterministic non-LLM run separately from browser-scripted tests; no live mode is claimed.                                                               | No provider quality/cost signal, but honest results and explicit dataset-gap handling.                                                                |
 | 11  | For web chats, `confirmationId` stays server-side; the LLM never sees it and cannot call `place_order`; the BFF runtime calls MCP `place_order` only after explicit user confirmation. | Slightly more BFF orchestration, but removes the strongest model-driven bypass; external MCP hosts still own normal confirmation for their own calls. |
 
-**Gate:** Phase 0 ends here. Phase 1 work must not begin until this design and `docs/DEVELOPMENT_PLAN.md` are approved.
+**Operational status:** local architecture and Phase 7 evaluation are verified. Phase 8 documents deployment requirements only; cloud infrastructure, production security review, and live endpoints remain unverified. See `docs/DEPLOYMENT.md` and `docs/HANDOFF.md`.
