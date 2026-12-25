@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import { config as loadDotenv } from 'dotenv';
+import prettier from 'prettier';
 import {
   DATASET_ARCHIVE_SHA256,
   EXPECTED_DATASET_FILE_SHA256,
@@ -592,7 +593,8 @@ async function main() {
       ? path.resolve(process.env.EVAL_REPORT_PATH)
       : defaultOutputPath;
     fs.mkdirSync(path.dirname(outputPath), { recursive: true });
-    fs.writeFileSync(outputPath, `${JSON.stringify(report, null, 2)}\n`, { mode: 0o600 });
+    const reportText = await prettier.format(JSON.stringify(report), { parser: 'json' });
+    fs.writeFileSync(outputPath, reportText, { mode: 0o600 });
     console.log(
       JSON.stringify({
         intents: results.length,
