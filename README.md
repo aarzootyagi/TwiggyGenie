@@ -11,7 +11,7 @@ Twiggy Genie is a food-ordering system made of three services on one shared Type
 | `packages/domain` (`@twiggy/domain`) | Shared commerce policies, schemas, and repository contracts  | Phase 2 complete; unit tested                                 |
 | `packages/db` (`@twiggy/db`)         | Prisma schema, import pipeline, and PostgreSQL repositories  | Phase 2 complete; integration tested                          |
 
-**Current phase:** Phase 6 implementation and deterministic real-service browser verification are complete; Phase 7 awaits approval. The authenticated web BFF uses a configurable OpenAI-compatible LLM and the official MCP SDK; the model cannot access order placement, and preview confirmation IDs stay encrypted in owner-scoped server-side state. Live-provider execution is not verified or required for deterministic acceptance because no provider/model/key is configured. The E2E suite uses a scripted test-only model with real API, authenticated MCP, and PostgreSQL services; this is not live-model execution. See [`docs/DEVELOPMENT_PLAN.md`](docs/DEVELOPMENT_PLAN.md) and [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+**Current phase:** Phase 7 deterministic evaluation and hardening are complete; Phase 8 has not started. The authenticated web BFF uses a configurable OpenAI-compatible LLM and the official MCP SDK; the model cannot access order placement, and preview confirmation IDs stay encrypted in owner-scoped server-side state. No live provider is configured. Phase 6 browser verification uses a scripted test-only model; Phase 7's separate 40-intent evaluation uses a deterministic lexical planner against real local API, authenticated MCP, and PostgreSQL services, not a live model. It passed 37/40 rubric checks with zero observed policy violations; three source-intent/catalogue mismatches remain. Provider usage and cost are not measured. See [`docs/EVALUATION.md`](docs/EVALUATION.md), [`docs/DEVELOPMENT_PLAN.md`](docs/DEVELOPMENT_PLAN.md), and [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ## Stack
 
@@ -175,7 +175,7 @@ The supplied dataset is kept under `data/source/` and intentionally ignored by G
 
   Phase 4 verification on 2026-12-24: Inspector CLI 2.20.0 connected over HTTP, listed exactly the eight required tools, and reported zero schema errors or warnings. Inspector `tools/call` also successfully called `search_restaurants`; the PostgreSQL-backed official-SDK integration tests exercised all eight tools.
 
-- The server-only live adapter supports an OpenAI-compatible Chat Completions endpoint configured through `LLM_PROVIDER`, `LLM_MODEL`, and `LLM_API_KEY`; no credentials are bundled. Local tests use deterministic callbacks and do not exercise or represent a live model. The larger intent-dataset evaluation harness remains planned for Phase 7.
+- The server-only live adapter supports an OpenAI-compatible Chat Completions endpoint configured through `LLM_PROVIDER`, `LLM_MODEL`, and `LLM_API_KEY`; no credentials are bundled. Local browser tests use deterministic callbacks and do not exercise or represent a live model. The Phase 7 deterministic dataset harness is documented in [`docs/EVALUATION.md`](docs/EVALUATION.md) and does not measure LLM performance.
 
 Phase 5 validation observed on 2026-12-24: 133 tests passed across 23 files, including API + MCP + PostgreSQL deterministic agent integration; 2 mocked Playwright UI confirmation tests passed; lint, typecheck, format check, and production build passed.
 

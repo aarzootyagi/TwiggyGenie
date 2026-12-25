@@ -29,6 +29,8 @@ const allowedTools = new Set<ToolName>([
   'cancel_order',
 ]);
 
+export const MCP_REQUEST_TIMEOUT_MS = 15_000;
+
 export async function callWithConstraints(
   call: (name: ToolName, args: Record<string, unknown>) => Promise<Record<string, unknown>>,
   name: ToolName,
@@ -130,7 +132,7 @@ export async function withMcp<T>(
   const client = new Client({ name: 'twiggy-genie-web', version: '0.1.0' });
   await client.connect(transport);
   try {
-    const listing = await client.listTools();
+    const listing = await client.listTools(undefined, { timeout: MCP_REQUEST_TIMEOUT_MS });
     const available = new Set(listing.tools.map((tool) => tool.name));
     for (const name of allowedTools) {
       if (!available.has(name)) throw new Error(`Required MCP capability is unavailable: ${name}`);
@@ -143,7 +145,9 @@ export async function withMcp<T>(
     return await run(async (name, args) => {
       if (!allowedTools.has(name) || !available.has(name))
         throw new Error('Tool is not allowlisted.');
-      const result = await client.callTool({ name, arguments: args });
+      const result = await client.callTool({ name, arguments: args }, undefined, {
+        timeout: MCP_REQUEST_TIMEOUT_MS,
+      });
       const content = result.structuredContent;
       if (result.isError === true) {
         const structuredError =

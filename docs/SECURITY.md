@@ -1,6 +1,6 @@
 # Twiggy Genie — Security Baseline
 
-**Status:** Phases 2–4 are implemented and locally validated. The agent and commerce UI remain planned. This is not a claim that the current system is production-ready.
+**Status:** Phases 2–7 are implemented and locally validated with deterministic tests and real local services. Live-provider behavior and production readiness are not claimed.
 
 ## 1. Assets and trust boundaries
 
@@ -85,3 +85,11 @@ The domain and PostgreSQL repository rules below are implemented and used by RES
 - Environment files and Docker volumes are local development artifacts and must not be committed or reused as production credentials.
 - Provider usage/cost is not recorded by the current chat agent.
 - `npm audit` currently reports high-severity advisories in Prisma CLI/config transitive dependencies (`effect` and `mysql2`) for the current Prisma 7.10.1 toolchain. These affect development/migration tooling rather than the PostgreSQL runtime adapter; monitor and upgrade when a compatible fixed release is available.
+
+## 9. Phase 7 evaluation and reliability findings
+
+- `npm run eval` is restricted to the local `twiggy_genie_test` database, verifies dataset checksums, imports the real supplied catalogue, creates fresh evaluation users through the gated API, and uses authenticated real MCP HTTP calls. It does not call a model or place orders. See [`EVALUATION.md`](EVALUATION.md) for the measured scope and limitations.
+- The MCP SDK tool-list and tool-call operations have a 15-second timeout to bound hung remote requests.
+- A PostgreSQL regression exposed a first-cart race: `SELECT ... FOR UPDATE` on an active cart does not serialize concurrent requests when that cart does not yet exist. Cart mutation now locks the authenticated user's stable parent row before inspecting/locking its active cart. The two simultaneous first mutations regression passes.
+- One deterministic run exercised all 40 intents with 0 observed diet, allergen, budget, ETA, closed-restaurant, unauthorized-order, or profile/address-mutation violations. This is bounded coverage, not a security guarantee; three task checks remain unsatisfied due to source catalogue/intent mismatches. No live model was evaluated and provider cost is not measured.
+- Existing process-local rate limiting and MCP session storage remain unsuitable as sole controls in a multi-instance deployment. Shared state/rate-limit infrastructure, live-provider evaluation, deployment security review, and operational monitoring remain outstanding.

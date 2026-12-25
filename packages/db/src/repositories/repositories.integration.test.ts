@@ -292,6 +292,22 @@ describe('PostgreSQL catalogue and profile repositories', () => {
 });
 
 describe('PostgreSQL cart repository', () => {
+  it('serializes simultaneous first cart mutations for one user without dropping a line', async () => {
+    const { userId } = await createTestUser(prisma, {
+      diet: 'NONVEG',
+      defaultBudgetPaise: 500_000,
+    });
+
+    const results = await Promise.allSettled([
+      cartRepository.applyAddToCart(userId, { dishId: 'D0001', quantity: 1 }),
+      cartRepository.applyAddToCart(userId, { dishId: 'D0002', quantity: 1 }),
+    ]);
+
+    expect(results.every((result) => result.status === 'fulfilled')).toBe(true);
+    const cart = await cartRepository.getActiveCart(userId);
+    expect(cart.items.map((item) => item.dishId).sort()).toEqual(['D0001', 'D0002']);
+  });
+
   it('creates carts, applies absolute quantities, replaces lines atomically, removes lines, and bumps versions', async () => {
     const { userId } = await createTestUser(prisma, {
       diet: 'VEG',

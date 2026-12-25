@@ -217,6 +217,13 @@ export async function buildCartSnapshot(
 }
 
 export async function lockActiveCart(client: DbClient, userId: string): Promise<void> {
+  // Lock the stable parent row first: when no active cart exists, a cart-row
+  // lock cannot serialize concurrent first mutations for this user.
+  await client.$queryRaw`
+    SELECT "id" FROM "users"
+    WHERE "id" = ${userId}::uuid
+    FOR UPDATE
+  `;
   await client.$queryRaw`
     SELECT "id" FROM "carts"
     WHERE "userId" = ${userId}::uuid AND "status" = 'ACTIVE'

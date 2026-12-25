@@ -1,0 +1,22 @@
+{
+  "name": "@twiggy/evals",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "run:deterministic": "tsx src/run-deterministic.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@twiggy/config": "0.1.0",
+    "@twiggy/db": "0.1.0",
+    "@twiggy/domain": "0.1.0",
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "dotenv": "18.0.10",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "tsx": "4.23.16",
+    "typescript": "5.9.3"
+  }
+}

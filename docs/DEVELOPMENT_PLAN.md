@@ -1,9 +1,9 @@
 # Twiggy Genie — Development Plan
 
-**Phase:** Phase 6 implementation and deterministic real-service verification complete; Phase 7 awaits approval
+**Phase:** Phase 7 deterministic evaluation and hardening complete; Phase 8 not started
 
-**Date:** 2026-12-24
-**Status:** Phases 2–6 are implemented and locally validated with deterministic tests. Phase 5 includes a configurable OpenAI-compatible provider adapter and bounded MCP-backed tool loop. Phase 6 browser tests run against real API, authenticated MCP, and PostgreSQL services with a scripted test-only provider. No live-provider execution is claimed or required for deterministic acceptance; the provider remains unconfigured, so live-model quality and behavior are unverified.
+**Date:** 2026-12-25
+**Status:** Phases 2–7 are implemented and locally validated with deterministic tests. Phase 5 includes a configurable OpenAI-compatible provider adapter and bounded MCP-backed tool loop. Phase 6 browser tests run against real API, authenticated MCP, and PostgreSQL services with a scripted test-only provider. Phase 7 evaluated all 40 source intents with a separate deterministic non-LLM planner against real local API, authenticated MCP, and PostgreSQL; this does not measure live-model quality. The provider remains unconfigured.
 
 Related documents: `docs/ARCHITECTURE.md` (system design and decisions), `docs/DATA_DICTIONARY.md` (source inspection and normalization).
 
@@ -64,6 +64,15 @@ Full detail is in `docs/DATA_DICTIONARY.md` and `docs/ARCHITECTURE.md`.
 | 6     | Web UI                     | Accessible chat, trace, cart, preview, high-value modal, tracking    | Playwright critical flows pass                                                                 |
 | 7     | Evaluation and hardening   | ≥25 intents end-to-end with machine-readable reports; security fixes | Evaluation report + regression tests; honest metrics written                                   |
 | 8     | Deployment and handoff     | Build/deploy docs; live URLs only if authorized                      | Clean-machine setup verified; handoff checklist completed                                      |
+
+#### Phase 7 completion record
+
+- Added `packages/evals` with reproducible `npm run eval` / `npm run eval:deterministic`, source checksum and dedicated local test-database guards, planner/scoring unit tests, and a machine-readable report at `docs/reports/evaluation-2026-12-25.json`.
+- Evaluated all 40 supplied intents through the real local evaluation-token API and authenticated official MCP client/server, with PostgreSQL state inspected independently. Deterministic rubric result: 37/40 (92.5%); zero observed policy violations; 173 MCP tool calls (4.33/intent); end-to-end mean 106.06 ms, p50 103.08 ms, p95 147.68 ms. Provider/model/cost: not measured because no model was called.
+- Intents 5, 20, and 34 remain failed. Intent 5 conflicts with its ₹400 profile budget and Pune's lack of Biryani candidates despite expecting a >₹2,000 approval check. Intents 20 and 34 request desserts under ₹150 in cities with no dessert catalogue candidates. Safe refusal is retained; the report does not inflate success or bypass policy.
+- Added timeout bounds to official MCP SDK requests. Added a concurrent-first-cart PostgreSQL regression; it revealed and verified a fix for missing serialization before an active cart row exists. The owner user row is now locked before the active-cart lookup.
+- Existing API/MCP integration coverage continues to exercise security boundaries including auth, ownership, replay/expiry, high-value approval and prompt-injection catalogue fixtures. Full live-provider behavior remains unverified. Phase 8 deployment has not started.
+- Final local checks passed: 141 Vitest tests in 25 files, all 5 Playwright real-service tests, lint, typecheck, formatting, and production build.
 
 Phases are sequential because each builds on the previous exit gate. Phases 4–6 may overlap only after Phase 3 contracts are stable. No phase may be declared complete from documentation alone: each requires actual commands run and tests observed.
 
