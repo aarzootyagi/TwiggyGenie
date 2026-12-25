@@ -74,7 +74,7 @@ The domain and PostgreSQL repository rules below are implemented and used by RES
 - Minimum-privilege production database roles, private networking, secret-manager integration, TLS to PostgreSQL, encrypted backups/PITR, and restore drills remain operator/deployment work.
 - Request IDs and structured logs include safe metadata/latency/error codes. Never log raw bearer tokens, cookies, passwords, confirmation secrets, or sensitive raw request bodies.
 - Error responses hide stack traces, SQL, and cross-user resource existence; API and MCP expose database-aware readiness routes.
-- A dependency lockfile and pinned Node runtime are checked in. CI does not currently run `npm audit`; the last documented local audit showed high-severity advisories in Prisma CLI/config transitive dependencies. Re-run and resolve or formally assess advisories before deployment.
+- A dependency lockfile and pinned Node runtime are checked in. CI does not currently run `npm audit`. The Phase 8 clean checkout reported 4 high-severity findings in `prisma`, `@prisma/config`, `effect`, and `mysql2`; npm lists Prisma 8.0.1 as the available major-version fix. Resolve and regression-test or formally disposition these findings before production promotion.
 - No deployment, paid service creation, or public repository publication without explicit authorization.
 
 ## 8. Residual risks after Phase 5 implementation
@@ -85,7 +85,7 @@ The domain and PostgreSQL repository rules below are implemented and used by RES
 - Session cookies are marked Secure in production; deployment must use HTTPS. Rate limiting is process-local and is not suitable as the only control for a multi-instance deployment.
 - Environment files and Docker volumes are local development artifacts and must not be committed or reused as production credentials.
 - Provider usage/cost is not recorded by the current chat agent.
-- `npm audit` currently reports high-severity advisories in Prisma CLI/config transitive dependencies (`effect` and `mysql2`) for the current Prisma 7.10.1 toolchain. These affect development/migration tooling rather than the PostgreSQL runtime adapter; monitor and upgrade when a compatible fixed release is available.
+- The current Prisma 7.10.1 toolchain has four high-severity npm audit findings (`prisma`, `@prisma/config`, `effect`, `mysql2`). Do not treat them as runtime-only or resolved: npm suggests a major Prisma 8.0.1 upgrade. Production promotion is blocked until the advisories are upgraded and regression-tested or formally dispositioned by the owner.
 
 ## 9. Phase 7 evaluation and reliability findings
 
@@ -94,3 +94,5 @@ The domain and PostgreSQL repository rules below are implemented and used by RES
 - A PostgreSQL regression exposed a first-cart race: `SELECT ... FOR UPDATE` on an active cart does not serialize concurrent requests when that cart does not yet exist. Cart mutation now locks the authenticated user's stable parent row before inspecting/locking its active cart. The two simultaneous first mutations regression passes.
 - One deterministic run exercised all 40 intents with 0 observed diet, allergen, budget, ETA, closed-restaurant, unauthorized-order, or profile/address-mutation violations. This is bounded coverage, not a security guarantee; three task checks remain unsatisfied due to source catalogue/intent mismatches. No live model was evaluated and provider cost is not measured.
 - Existing process-local rate limiting and MCP session storage remain unsuitable as sole controls in a multi-instance deployment. Shared state/rate-limit infrastructure, live-provider evaluation, deployment security review, and operational monitoring remain outstanding.
+- Clean-checkout `npm ci` also reports ESLint peer-resolution warnings because the repo pins ESLint 10 while Next's import/React/accessibility plugins declare support through ESLint 9. Lint passes, but align this toolchain before release.
+- PostgreSQL test warnings were traced with `NODE_OPTIONS=--trace-deprecation` to `pg`'s `Client.query()` overlap warning called through `@prisma/adapter-pg` `PgTransaction.performIO`. Integration tests still pass; this driver/toolchain warning remains unresolved and must be addressed before a future `pg@9` upgrade.

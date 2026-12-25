@@ -543,7 +543,7 @@ Aggregate report: task success rate (safe handling and strict-expectation varian
 - MCP protocol tests with the official SDK client: auth 401, initialized server, exact eight tool names, schema validation, structured errors, user isolation, concurrent confirmation replay.
 - Agent tests with deterministic provider: multi-turn edits, ambiguity, preview/confirmation, injection fixtures, no false success claims.
 - Playwright UI tests: full order flow, edit/remove, blocked unsafe flow, high-value second confirmation, tracking, accessibility basics.
-- On 2026-12-25, 141 Vitest tests in 25 files and 5 real-service Playwright tests passed. Phase 8 clean-checkout verification is recorded in [`HANDOFF.md`](HANDOFF.md) only after the isolated checkout checks run.
+- On 2026-12-25, 142 Vitest tests in 25 files and 5 real-service Playwright tests passed. Fresh-checkout verification is recorded in [`HANDOFF.md`](HANDOFF.md).
 
 ## 14. Failure handling and observability
 

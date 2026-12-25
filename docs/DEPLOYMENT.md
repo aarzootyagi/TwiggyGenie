@@ -106,5 +106,6 @@ Use a secret manager or protected platform environment, not committed `.env` fil
 - [ ] Liveness/readiness probes, structured log redaction, alerting, and graceful termination verified.
 - [ ] Migration and catalogue one-off jobs run with reviewed target URLs and recorded counts.
 - [ ] Build, full tests, real-service browser tests, and smoke tests pass on the release artifact.
+- [ ] Review `npm audit` and remediate or formally accept advisories; the current clean-checkout audit reports 4 high-severity Prisma/config/transitive findings with Prisma 8.0.1 as a major-version fix. Resolve npm ESLint peer warnings and the traced Prisma PostgreSQL adapter deprecation warning before release.
 - [ ] Live-model and cost claims omitted unless separately evaluated using approved credentials and reported with measured usage.
 - [ ] Public API/MCP/web URLs published only after explicit authorization and actual deployment verification.

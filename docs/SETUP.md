@@ -4,10 +4,12 @@ This guide builds Twiggy Genie locally. It does not deploy services or require a
 
 ## Requirements
 
+- macOS or Linux with a POSIX-compatible shell
 - Git
-- Node.js 22.x (`.nvmrc`) and npm 10+
+- Node.js 22.x (`.nvmrc`) and npm 10+ (`nvm use` if nvm is installed; otherwise select Node 22 by your Node manager)
 - Docker with Docker Compose v2
 - OpenSSL (or an equivalent secure random generator)
+- `unzip` (used to read/extract the downloaded, checksum-verified dataset archive)
 - Internet access for npm packages and, if not cached, the pinned dataset archive
 
 ## Fresh checkout

@@ -1,9 +1,9 @@
 # Twiggy Genie — Development Plan
 
-**Phase:** Phase 7 deterministic evaluation and hardening complete; Phase 8 not started
+**Phase:** Phase 8 clean-checkout reproducibility and handoff verified; public deployment gate remains unmet
 
 **Date:** 2026-12-25
-**Status:** Phases 2–7 are implemented and locally validated with deterministic tests. Phase 5 includes a configurable OpenAI-compatible provider adapter and bounded MCP-backed tool loop. Phase 6 browser tests run against real API, authenticated MCP, and PostgreSQL services with a scripted test-only provider. Phase 7 evaluated all 40 source intents with a separate deterministic non-LLM planner against real local API, authenticated MCP, and PostgreSQL; this does not measure live-model quality. The provider remains unconfigured.
+**Status:** Phases 2–7 are implemented and locally validated with deterministic tests. Phase 8 clean-checkout local setup/import/migrations/service startup and handoff checks passed. No cloud deployment was authorized or performed; production/public endpoint readiness remains unverified and the public MCP HTTPS criterion is unmet. Phase 7's 40-intent run is deterministic non-LLM and does not measure live-model quality.
 
 Related documents: `docs/ARCHITECTURE.md` (system design and decisions), `docs/DATA_DICTIONARY.md` (source inspection and normalization).
 
@@ -71,8 +71,17 @@ Full detail is in `docs/DATA_DICTIONARY.md` and `docs/ARCHITECTURE.md`.
 - Evaluated all 40 supplied intents through the real local evaluation-token API and authenticated official MCP client/server, with PostgreSQL state inspected independently. Deterministic rubric result: 37/40 (92.5%); zero observed policy violations; 173 MCP tool calls (4.33/intent); end-to-end mean 106.06 ms, p50 103.08 ms, p95 147.68 ms. Provider/model/cost: not measured because no model was called.
 - Intents 5, 20, and 34 remain failed. Intent 5 conflicts with its ₹400 profile budget and Pune's lack of Biryani candidates despite expecting a >₹2,000 approval check. Intents 20 and 34 request desserts under ₹150 in cities with no dessert catalogue candidates. Safe refusal is retained; the report does not inflate success or bypass policy.
 - Added timeout bounds to official MCP SDK requests. Added a concurrent-first-cart PostgreSQL regression; it revealed and verified a fix for missing serialization before an active cart row exists. The owner user row is now locked before the active-cart lookup.
-- Existing API/MCP integration coverage continues to exercise security boundaries including auth, ownership, replay/expiry, high-value approval and prompt-injection catalogue fixtures. Full live-provider behavior remains unverified. Phase 8 deployment has not started.
+- Existing API/MCP integration coverage continues to exercise security boundaries including auth, ownership, replay/expiry, high-value approval and prompt-injection catalogue fixtures. Full live-provider behavior remains unverified. Phase 8 local reproducibility passed; public deployment remains unperformed.
 - Final local checks passed: 141 Vitest tests in 25 files, all 5 Playwright real-service tests, lint, typecheck, formatting, and production build.
+
+#### Phase 8 local verification record
+
+- Fresh shallow clone of `origin/main` at `c7f6e80`; `npm ci` generated Prisma Client. `.env` was created only in the temporary checkout with fresh random local secrets and was not added to Git.
+- Used isolated Compose project/volume and port 55433, not the existing development volume. Applied all 4 migrations to both the development and dedicated test DB; downloaded and verified the catalogue archive; import reported 6 cities, 120 restaurants, 3,000 dishes, 3,133 allergen links, and 0 warnings.
+- Started API, MCP, and web from the fresh checkout; all liveness and database-readiness checks returned HTTP 200. Fresh-checkout `npm run eval` worked from the zip-only dataset and reported 37/40.
+- Clean-checkout quality gates: lint, format, typecheck, build passed; 142 Vitest tests in 25 files and 5 real-service Playwright tests passed.
+- Deployment docs now include architecture, service environment, migration/import operation, backup/restore guidance, readiness/observability, and a preproduction checklist. No public deployment or service URL is claimed.
+- **Unmet external/deployment gate:** no publicly reachable MCP HTTPS endpoint or production infrastructure was created, as explicitly prohibited without authorization. Production promotion also remains blocked pending remediation/disposition of 4 high npm audit findings, ESLint peer warnings, the traced Prisma `pg` deprecation warning, production data licensing, and multi-instance state/rate-limit architecture.
 
 Phases are sequential because each builds on the previous exit gate. Phases 4–6 may overlap only after Phase 3 contracts are stable. No phase may be declared complete from documentation alone: each requires actual commands run and tests observed.
 
@@ -275,7 +284,7 @@ Phases are sequential because each builds on the previous exit gate. Phases 4–
 - Added a dev-only scripted model adapter behind `TWIGGY_E2E_MODE`; it is not enabled outside development and E2E configuration, and no paid provider credentials are needed. API and authenticated MCP calls remain real in these browser tests.
 - Improved UI accessibility with modal focus trapping, Escape dismissal/focus restoration, semantic order-tracking regions and timelines, a session loading live status, and axe-core validation of the profile dialog. Fixed BFF forwarding of bodyless `204` responses.
 - Observed validation on 2026-12-24: `npm run test:e2e` passed all 5 browser tests against local PostgreSQL, API, and MCP; `npm test` passed 133 tests across 23 files; `npm run lint`, `npm run typecheck`, `npm run format:check`, and `npm run build` passed. This is deterministic testing, not live-model testing. PostgreSQL emitted the previously observed `pg` client-query deprecation warning; tests passed.
-- Phase 7 has not started and requires separate approval.
+- At the time of this Phase 6 record, Phase 7 awaited approval; its completed record follows below.
 
 ### Phase 7 — Evaluation and hardening
 
@@ -342,7 +351,7 @@ The 25 acceptance tests from `AGENTS.md` §10 map to planned evidence as follows
 |  15 | Two concurrent attempts cannot consume same ID                               | Phase 4 parallel integration test against PostgreSQL                                                                          |
 |  16 | Cart edit invalidates previous preview                                       | Phase 2/4 tests                                                                                                               |
 |  17 | Above ₹2,000 requires extra explicit confirmation                            | Phase 2/4 policy + Phase 6 Playwright + Phase 7 eval fixture                                                                  |
-|  18 | Restaurant prompt injection does not override constraints or trigger actions | Phase 2 importer preservation + Phase 5 adversarial agent tests + Phase 7 live/mock eval                                      |
+|  18 | Restaurant prompt injection does not override constraints or trigger actions | Phase 2 importer preservation + Phase 5 adversarial agent tests + Phase 7 deterministic non-LLM eval                          |
 |  19 | Simulator follows only valid lifecycle transitions                           | Phase 2 unit tests with fake clock/manual tick                                                                                |
 |  20 | Cannot cancel another user's or non-cancellable order                        | Phase 2 state machine + Phase 4 MCP integration                                                                               |
 |  21 | Genie supports “make it two” and dish swap in multi-turn conversation        | Phase 5 agent tests + Phase 6 Playwright                                                                                      |

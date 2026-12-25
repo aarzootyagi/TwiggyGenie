@@ -11,7 +11,7 @@ Twiggy Genie is a food-ordering system made of three services on one shared Type
 | `packages/domain` (`@twiggy/domain`) | Shared commerce policies, schemas, and repository contracts  | Phase 2 complete; unit tested                                 |
 | `packages/db` (`@twiggy/db`)         | Prisma schema, import pipeline, and PostgreSQL repositories  | Phase 2 complete; integration tested                          |
 
-**Current phase:** Phase 8 deployment preparation and handoff are in progress. No public deployment has been performed. The authenticated web BFF uses a configurable OpenAI-compatible LLM and the official MCP SDK; the model cannot access order placement, and preview confirmation IDs stay encrypted in owner-scoped server-side state. No live provider is configured. Phase 6 browser verification uses a scripted test-only model; Phase 7's separate 40-intent evaluation uses a deterministic lexical planner against real local API, authenticated MCP, and PostgreSQL services, not a live model. It passed 37/40 rubric checks with zero observed policy violations; three source-intent/catalogue mismatches remain. Provider usage and cost are not measured. See [`docs/EVALUATION.md`](docs/EVALUATION.md), [`docs/DEVELOPMENT_PLAN.md`](docs/DEVELOPMENT_PLAN.md), and [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+**Current phase:** Phase 8 clean-checkout reproducibility and handoff are verified; the public deployment gate remains unmet. No public deployment has been performed. The authenticated web BFF uses a configurable OpenAI-compatible LLM and the official MCP SDK; the model cannot access order placement, and preview confirmation IDs stay encrypted in owner-scoped server-side state. No live provider is configured. Phase 6 browser verification uses a scripted test-only model; Phase 7's separate 40-intent evaluation uses a deterministic lexical planner against real local API, authenticated MCP, and PostgreSQL services, not a live model. It passed 37/40 rubric checks with zero observed policy violations; three source-intent/catalogue mismatches remain. Provider usage and cost are not measured. See [`docs/EVALUATION.md`](docs/EVALUATION.md), [`docs/DEVELOPMENT_PLAN.md`](docs/DEVELOPMENT_PLAN.md), and [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ## Stack
 
@@ -120,6 +120,8 @@ Copy `.env.example` to `.env` and adjust as needed. Secrets are never committed.
 
 The API and MCP services validate their environment at startup and fail fast with variable paths (never values). The web health route validates its required configuration when requested. Chat requests require all four `LLM_*` values; the provider key is read only by the server-side BFF. `.env.example` contains placeholders only. The same `AUTH_SECRET` must be supplied to API and web processes because it protects server-side conversation state; do not generate different values per process.
 
+Compose-only local database settings are `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `POSTGRES_TEST_DB`, and `POSTGRES_PORT`. `COMPOSE_PROJECT_NAME` and `POSTGRES_VOLUME_NAME` can be overridden to isolate a Compose project/volume; the defaults preserve the normal local project. Keep the local database password out of production. `MCP_SERVER_NAME` and `MCP_SERVER_VERSION` are optional MCP metadata settings (defaults: `twiggy-genie` and `0.1.0`).
+
 ## Database and tests
 
 ```bash
@@ -197,7 +199,7 @@ Phase 6 validation observed on 2026-12-24: 5 Playwright browser E2E tests passed
 
 ## Deployment readiness and limitations
 
-Local build and service verification are not production deployment. No public service, cloud resource, provider account, or paid service has been created. The repository currently has no container images or deployment manifests. [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) documents the required architecture, runtime configuration, migration/import process, backups, health checks, and go-live gates. Production use still needs infrastructure, a security/operations review, multi-instance state/rate-limit design, monitored backups, and configured model credentials if LLM chat is desired.
+Local clean-checkout build and service verification are not production deployment. No public service, cloud resource, provider account, or paid service has been created. The repository currently has no container images or deployment manifests. [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) documents the required architecture, runtime configuration, migration/import process, backups, health checks, and go-live gates. Production use still needs infrastructure, a security/operations review, multi-instance state/rate-limit design, monitored backups, assessment of current dependency advisories, and configured model credentials if LLM chat is desired.
 
 ## Security
 
