@@ -30,22 +30,29 @@ export interface Completion {
   toolCalls?: AgentToolCall[];
 }
 
+export interface ModelToolDefinition {
+  type: 'function';
+  function: {
+    name: string;
+    description: string;
+    parameters: Record<string, unknown>;
+  };
+}
+
 export type ModelComplete = (
   messages: ModelMessage[],
-  tools: Array<{
-    type: 'function';
-    function: {
-      name: string;
-      description: string;
-      parameters: Record<string, unknown>;
-    };
-  }>,
+  tools: ModelToolDefinition[],
 ) => Promise<Completion>;
 
 export type ModelStream = (
   messages: ModelMessage[],
   onDelta: (text: string) => void,
 ) => Promise<string>;
+
+export interface ModelAdapter {
+  complete: ModelComplete;
+  stream: ModelStream;
+}
 
 export type AgentToolCallFn = (
   name: ToolName,
@@ -621,4 +628,24 @@ export async function streamWithConfiguredModel(
     reader.releaseLock();
   }
   return completeText;
+}
+
+export async function createConfiguredModelAdapter(): Promise<ModelAdapter> {
+  if (process.env.TWIGGY_OPENCODE_LOCAL === 'true') {
+    if (process.env.NODE_ENV !== 'development') {
+      throw new Error('The local OpenCode adapter is available only in development.');
+    }
+    const { createOpenCodeLocalAdapter } = await import('./opencode-local');
+    return createOpenCodeLocalAdapter();
+  }
+  if (
+    process.env.TWIGGY_OPENCODE_LOCAL !== undefined &&
+    process.env.TWIGGY_OPENCODE_LOCAL !== 'false'
+  ) {
+    throw new Error('TWIGGY_OPENCODE_LOCAL must be either true or false.');
+  }
+  return {
+    complete: completeWithConfiguredModel,
+    stream: streamWithConfiguredModel,
+  };
 }

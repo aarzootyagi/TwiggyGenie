@@ -99,20 +99,31 @@ export const mcpEnvSchema = baseEnvSchema.extend({
   WEB_ORIGIN: httpUrlSchema.default('http://localhost:3000'),
 });
 
-export const webEnvSchema = baseEnvSchema.extend({
-  PORT: z.coerce.number().int().min(1).max(65535).default(3000),
-  API_URL: httpUrlSchema.default('http://localhost:4000'),
-  MCP_URL: httpUrlSchema.default('http://localhost:4001/mcp'),
-  WEB_ORIGIN: httpUrlSchema.default('http://localhost:3000'),
-  NEXT_PUBLIC_APP_NAME: z.string().min(1).default('Twiggy Genie'),
-  LLM_PROVIDER: z.preprocess(
-    (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
-    z.enum(['openai-compatible']).optional(),
-  ),
-  LLM_MODEL: z.string().optional(),
-  LLM_API_KEY: z.string().optional(),
-  LLM_BASE_URL: httpUrlSchema.optional(),
-});
+export const webEnvSchema = baseEnvSchema
+  .extend({
+    PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+    API_URL: httpUrlSchema.default('http://localhost:4000'),
+    MCP_URL: httpUrlSchema.default('http://localhost:4001/mcp'),
+    WEB_ORIGIN: httpUrlSchema.default('http://localhost:3000'),
+    NEXT_PUBLIC_APP_NAME: z.string().min(1).default('Twiggy Genie'),
+    TWIGGY_OPENCODE_LOCAL: booleanFromStringSchema.default(false),
+    LLM_PROVIDER: z.preprocess(
+      (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+      z.enum(['openai-compatible']).optional(),
+    ),
+    LLM_MODEL: z.string().optional(),
+    LLM_API_KEY: z.string().optional(),
+    LLM_BASE_URL: httpUrlSchema.optional(),
+  })
+  .superRefine((env, ctx) => {
+    if (env.TWIGGY_OPENCODE_LOCAL && env.NODE_ENV !== 'development') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['TWIGGY_OPENCODE_LOCAL'],
+        message: 'The local OpenCode adapter is available only in development',
+      });
+    }
+  });
 
 export type ApiEnv = z.infer<typeof apiEnvSchema>;
 export type McpEnv = z.infer<typeof mcpEnvSchema>;
