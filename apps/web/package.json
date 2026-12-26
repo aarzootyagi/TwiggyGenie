@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "next dev",
+    "prebuild": "npm run build --workspace=@twiggy/config",
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit"
