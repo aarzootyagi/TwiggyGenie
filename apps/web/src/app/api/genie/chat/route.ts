@@ -163,6 +163,7 @@ export async function POST(request: Request) {
           await apiJson(request, '/api/me/profile', 'PATCH', profilePatch);
           const updatedConstraints = { ...storedState.activeConstraints };
           delete updatedConstraints.maxBudgetRupees;
+          if (directives.profileCity !== undefined) delete updatedConstraints.city;
           await savePendingPreview(request, conversationId, {
             ...storedState,
             activeConstraints: updatedConstraints,
@@ -188,6 +189,10 @@ export async function POST(request: Request) {
         if (directives.budgetRupees !== undefined) {
           if (directives.budgetRupees === null) delete activeConstraints.maxBudgetRupees;
           else activeConstraints.maxBudgetRupees = directives.budgetRupees;
+        }
+        if (directives.searchCity !== undefined) {
+          if (directives.searchCity === null) delete activeConstraints.city;
+          else activeConstraints.city = directives.searchCity;
         }
         const model = await createConfiguredModelAdapter();
         let cart: unknown;
@@ -235,6 +240,8 @@ export async function POST(request: Request) {
               if (name === 'search_restaurants') {
                 if (directives.cuisine === null) delete args.cuisine;
                 else if (directives.cuisine !== undefined) args.cuisine = directives.cuisine;
+                if (directives.searchCity === null) delete args.city;
+                else if (directives.searchCity !== undefined) args.city = directives.searchCity;
               }
               for (const key of ['maxBudgetRupees', 'maxEtaMinutes', 'minSpiceLevel'] as const) {
                 if (typeof args[key] === 'number') activeConstraints[key] = args[key];

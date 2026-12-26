@@ -11,6 +11,7 @@ export interface ActiveConstraints {
   maxBudgetRupees?: number;
   maxEtaMinutes?: number;
   minSpiceLevel?: number;
+  city?: string;
 }
 
 export interface ConversationState {

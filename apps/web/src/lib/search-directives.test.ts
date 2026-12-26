@@ -41,6 +41,14 @@ describe('search turn directives', () => {
     expect(isProfilePreferenceOnlyRequest('find dinner under ₹700')).toBe(false);
   });
 
+  it('treats a city request as temporary and recognizes a return to the delivery city', () => {
+    expect(extractSearchDirectives('Show me options in Pune')).toMatchObject({
+      searchCity: 'Pune',
+    });
+    expect(extractSearchDirectives('Back to my delivery city').searchCity).toBeNull();
+    expect(isProfilePreferenceOnlyRequest('Show me options in Pune')).toBe(false);
+  });
+
   it.each(['yes', 'sure', 'go ahead'])('marks vague confirmation "%s"', (message) => {
     expect(extractSearchDirectives(message).vagueConfirmation).toBe(true);
   });

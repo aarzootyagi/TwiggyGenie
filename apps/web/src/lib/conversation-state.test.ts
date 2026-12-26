@@ -18,6 +18,16 @@ describe('encrypted conversation state', () => {
     expect(openConversationState(sealed)).toEqual({ pendingPreview });
   });
 
+  it('keeps a temporary search city in encrypted conversation state', () => {
+    const sealed = sealConversationState({
+      activeConstraints: { city: 'Pune', maxBudgetRupees: 400 },
+    });
+
+    expect(openConversationState(sealed)).toEqual({
+      activeConstraints: { city: 'Pune', maxBudgetRupees: 400 },
+    });
+  });
+
   it('fails closed when an envelope is tampered with or has an unknown shape', () => {
     const sealed = sealConversationState({
       pendingPreview: {

@@ -74,4 +74,15 @@ describe('MCP constraint adapter', () => {
 
     expect(call).toHaveBeenCalledWith('search_restaurants', {});
   });
+
+  it('retains a temporary city across follow-up searches without changing profile data', async () => {
+    const call = vi.fn(async (_name: ToolName, args: Record<string, unknown>) => args);
+
+    await callWithConstraints(call, 'search_restaurants', { cuisine: 'Seafood' }, { city: 'Pune' });
+
+    expect(call).toHaveBeenCalledWith('search_restaurants', {
+      cuisine: 'Seafood',
+      city: 'Pune',
+    });
+  });
 });

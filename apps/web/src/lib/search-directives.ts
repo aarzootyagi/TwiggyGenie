@@ -12,6 +12,7 @@ const cuisineNames = [
 export interface SearchDirectives {
   budgetRupees?: number | null;
   cuisine?: string | null;
+  searchCity?: string | null;
   profileBudgetRupees?: number;
   profileCity?: string;
   vagueConfirmation: boolean;
@@ -37,6 +38,20 @@ export function extractSearchDirectives(message: string): SearchDirectives {
   );
   if (cityMatch?.[1]) {
     directives.profileCity = cityMatch[1].replace(/\b\w/g, (letter) => letter.toUpperCase());
+  }
+  if (directives.profileCity === undefined) {
+    const requestedCity = lower.match(
+      /\b(?:in|around|near|try|search(?:ing)? in|look(?:ing)? in)\s+(bengaluru|chennai|delhi|hyderabad|mumbai|pune)\b/i,
+    );
+    if (requestedCity?.[1]) {
+      directives.searchCity = requestedCity[1].replace(/\b\w/g, (letter) => letter.toUpperCase());
+    } else if (
+      /\b(?:back to|use|search in) (?:my|the) (?:saved )?(?:delivery )?city\b|\bin my delivery city\b/i.test(
+        text,
+      )
+    ) {
+      directives.searchCity = null;
+    }
   }
 
   const budgetMatch = lower.match(
