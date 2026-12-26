@@ -2,6 +2,8 @@
 
 **Status:** deployment preparation only. No cloud account, paid resource, public service, or live endpoint has been created or verified. Do not interpret a successful local build as production readiness.
 
+For the Railway-specific monorepo dashboard setup, exact per-service commands/variables, and Railway blockers, see [`RAILWAY.md`](RAILWAY.md). These remain preparation instructions; no Railway settings have been applied.
+
 ## Target architecture
 
 ```text
