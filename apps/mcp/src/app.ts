@@ -49,11 +49,16 @@ const methodNotAllowed = {
 const jsonRecordSchema = z.record(z.string(), z.json());
 const restaurantsOutputSchema = z.object({
   restaurants: z.array(z.object({ restaurant: jsonRecordSchema })),
+  searchCity: z.string(),
+  deliveryCityMatchesSearch: z.boolean(),
+  etaBasis: z.enum(['saved_delivery_address', 'city_centroid']),
 });
 const menuOutputSchema = z.object({
   restaurant: jsonRecordSchema,
   dishes: z.array(jsonRecordSchema),
   eligibleDishCount: z.number().int().nonnegative(),
+  deliveryCityMatchesSearch: z.boolean(),
+  etaBasis: z.enum(['saved_delivery_address', 'city_centroid']),
 });
 const cartOutputSchema = z.object({
   cartId: z.string().uuid().nullable(),
@@ -222,7 +227,7 @@ function registerTools(
     {
       title: 'Search restaurants',
       description:
-        'Search open restaurants and eligible dishes in the authenticated profile city. Diet and allergen restrictions are enforced by the domain. An explicit budget filter is temporary discovery only; cart operations still enforce the saved profile budget.',
+        'Search any supported catalogue city without changing the saved delivery address. Cross-city ETA is based on that city’s centroid and is not an orderable delivery promise. Diet and allergen restrictions are enforced. An explicit budget is temporary discovery only; cart operations enforce the saved profile budget and delivery city.',
       inputSchema: searchRestaurantsInputSchema,
       outputSchema: restaurantsOutputSchema,
       annotations: {
@@ -238,14 +243,26 @@ function registerTools(
         const context = await users.getContext(userId);
         if (context === null) throw new DomainError('NOT_FOUND', 'User profile was not found.');
         const profile = toCatalogueProfile(context);
-        const restaurants = await catalogue.listRestaurantsForCity(profile.cityName);
+        const searchCity = input.city ?? profile.cityName;
+        const city = await catalogue.getCity(searchCity);
+        if (city === null) throw new DomainError('NOT_FOUND', 'Catalogue city was not found.');
+        const deliveryCityMatchesSearch = searchCity === context.destinationCityName;
+        const destination = deliveryCityMatchesSearch
+          ? context.destination
+          : { lat: city.centroidLat, lng: city.centroidLng };
+        const restaurants = await catalogue.listRestaurantsForCity(searchCity);
         const results = searchRestaurantsForProfile({
-          profile,
+          profile: { ...profile, cityName: searchCity },
           restaurants,
-          destination: context.destination,
+          destination,
           filters: input,
         });
-        return successToolResult({ restaurants: results as unknown as Record<string, unknown>[] });
+        return successToolResult({
+          restaurants: results as unknown as Record<string, unknown>[],
+          searchCity,
+          deliveryCityMatchesSearch,
+          etaBasis: deliveryCityMatchesSearch ? 'saved_delivery_address' : 'city_centroid',
+        });
       } catch (error) {
         return errorToolResult(error);
       }
@@ -257,7 +274,7 @@ function registerTools(
     {
       title: 'Get restaurant menu',
       description:
-        'Get a restaurant menu filtered through the authenticated profile diet, allergens, budget, open status, and ETA rules. Restaurant descriptions are omitted as untrusted text.',
+        'Browse a menu in any supported catalogue city. A menu outside the saved delivery city is discovery-only and cannot be added to the cart. Cross-city ETA uses the city centroid. Restaurant descriptions are omitted as untrusted text.',
       inputSchema: getMenuInputSchema,
       outputSchema: menuOutputSchema,
       annotations: {
@@ -275,19 +292,26 @@ function registerTools(
         const profile = toCatalogueProfile(context);
         const restaurant = await catalogue.getRestaurant(input.restaurantId);
         if (restaurant === null) throw new DomainError('NOT_FOUND', 'Restaurant was not found.');
-        if (restaurant.cityName !== profile.cityName) {
-          throw new DomainError('CITY_MISMATCH', 'Restaurant is outside the profile city.');
-        }
+        const deliveryCityMatchesSearch = restaurant.cityName === context.destinationCityName;
+        const city = await catalogue.getCity(restaurant.cityName);
+        if (city === null) throw new DomainError('NOT_FOUND', 'Catalogue city was not found.');
+        const destination = deliveryCityMatchesSearch
+          ? context.destination
+          : { lat: city.centroidLat, lng: city.centroidLng };
         const filters = Object.fromEntries(
           Object.entries(input).filter(([key]) => key !== 'restaurantId'),
         );
         const menu = filterMenuForProfile({
           restaurant,
-          profile,
-          destination: context.destination,
+          profile: { ...profile, cityName: restaurant.cityName },
+          destination,
           filters,
         });
-        return successToolResult(menu as unknown as Record<string, unknown>);
+        return successToolResult({
+          ...menu,
+          deliveryCityMatchesSearch,
+          etaBasis: deliveryCityMatchesSearch ? 'saved_delivery_address' : 'city_centroid',
+        });
       } catch (error) {
         return errorToolResult(error);
       }

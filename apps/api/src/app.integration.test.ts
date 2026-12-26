@@ -526,13 +526,42 @@ describe('Phase 3 evaluation, token, and commerce REST integration', () => {
           (row: { restaurant: { cityName: string } }) => row.restaurant.cityName === 'Bengaluru',
         ),
     ).toBe(true);
-    const mismatch = await app.inject({
+    const temporaryCitySearch = await app.inject({
       method: 'GET',
       url: '/api/restaurants?city=Delhi',
       headers: { cookie: aliceCookie },
     });
-    expect(mismatch.statusCode).toBe(400);
-    expect(mismatch.json().error.code).toBe('CITY_MISMATCH');
+    expect(temporaryCitySearch.statusCode).toBe(200);
+    expect(temporaryCitySearch.json()).toMatchObject({
+      searchCity: 'Delhi',
+      deliveryCityMatchesSearch: false,
+      etaBasis: 'city_centroid',
+    });
+    expect(
+      temporaryCitySearch
+        .json()
+        .restaurants.every(
+          (row: { restaurant: { cityName: string } }) => row.restaurant.cityName === 'Delhi',
+        ),
+    ).toBe(true);
+    const temporaryCityRestaurantId = temporaryCitySearch.json().restaurants[0]?.restaurant.id;
+    expect(temporaryCityRestaurantId).toBeDefined();
+    const temporaryCityMenu = await app.inject({
+      method: 'GET',
+      url: `/api/restaurants/${temporaryCityRestaurantId}/menu`,
+      headers: { cookie: aliceCookie },
+    });
+    expect(temporaryCityMenu.statusCode).toBe(200);
+    expect(temporaryCityMenu.json()).toMatchObject({
+      deliveryCityMatchesSearch: false,
+      etaBasis: 'city_centroid',
+    });
+    const unchangedProfile = await app.inject({
+      method: 'GET',
+      url: '/api/me/profile',
+      headers: { cookie: aliceCookie },
+    });
+    expect(unchangedProfile.json().cityName).toBe('Bengaluru');
 
     const menu = await app.inject({
       method: 'GET',

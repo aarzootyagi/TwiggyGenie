@@ -168,6 +168,78 @@ afterAll(async () => {
 });
 
 describe('official Streamable HTTP MCP transport', () => {
+  it('supports temporary cross-city discovery without changing delivery or allowing cross-city ordering', async () => {
+    const email = 'temporary-city@example.test';
+    const token = await createToken(email, 'VEG');
+    const user = await prisma.user.findUniqueOrThrow({
+      where: { email },
+      select: { id: true, profile: { select: { cityName: true } } },
+    });
+    await prisma.address.create({
+      data: {
+        userId: user.id,
+        label: 'Home',
+        line1: 'Local test address',
+        cityName: 'Bengaluru',
+        pincode: '560001',
+        isDefault: true,
+      },
+    });
+
+    const { client, transport } = await connectClient(token);
+    try {
+      const search = await client.callTool({
+        name: 'search_restaurants',
+        arguments: { city: 'Pune' },
+      });
+      const searchResult = search.structuredContent as {
+        searchCity: string;
+        deliveryCityMatchesSearch: boolean;
+        etaBasis: string;
+        restaurants: Array<{ restaurant: { id: string; cityName: string } }>;
+      };
+      expect(searchResult.searchCity).toBe('Pune');
+      expect(searchResult.deliveryCityMatchesSearch).toBe(false);
+      expect(searchResult.etaBasis).toBe('city_centroid');
+      expect(searchResult.restaurants.length).toBeGreaterThan(0);
+      expect(searchResult.restaurants.every((item) => item.restaurant.cityName === 'Pune')).toBe(
+        true,
+      );
+
+      const menu = await client.callTool({
+        name: 'get_menu',
+        arguments: { restaurantId: searchResult.restaurants[0]!.restaurant.id },
+      });
+      expect(menu.isError).not.toBe(true);
+      expect(
+        (menu.structuredContent as { deliveryCityMatchesSearch: boolean })
+          .deliveryCityMatchesSearch,
+      ).toBe(false);
+
+      const dish = (menu.structuredContent as { dishes: Array<{ id: string }> }).dishes[0];
+      expect(dish).toBeDefined();
+      const add = await client.callTool({
+        name: 'add_to_cart',
+        arguments: { dishId: dish!.id, quantity: 1 },
+      });
+      expect(add.isError).toBe(true);
+      expect(toolErrorCode(add)).toBe('CITY_MISMATCH');
+
+      const saved = await prisma.user.findUniqueOrThrow({
+        where: { id: user.id },
+        select: {
+          profile: { select: { cityName: true } },
+          addresses: { where: { isDefault: true }, select: { cityName: true } },
+        },
+      });
+      expect(saved.profile?.cityName).toBe('Bengaluru');
+      expect(saved.addresses[0]?.cityName).toBe('Bengaluru');
+    } finally {
+      await client.close();
+      await transport.close();
+    }
+  });
+
   it('reports liveness and verifies database readiness separately', async () => {
     const health = await app.inject({ method: 'GET', url: '/health' });
     const ready = await app.inject({ method: 'GET', url: '/ready' });

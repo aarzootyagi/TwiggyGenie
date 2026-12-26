@@ -434,17 +434,15 @@ describe('catalogue restaurant search', () => {
     expect(withProfileEnough[0]?.restaurant.minimumDishPricePaise).toBe(45000);
   });
 
-  it('rejects mismatched city and invalid search filters', () => {
-    expectDomainError(
-      () =>
-        searchRestaurantsForProfile({
-          profile,
-          restaurants: [restaurant],
-          destination,
-          filters: { city: 'Mumbai' },
-        }),
-      'CITY_MISMATCH',
-    );
+  it('searches a requested catalogue city independently of the saved profile city', () => {
+    const mumbaiRestaurant = { ...otherRestaurant, cityName: 'Mumbai' };
+    const result = searchRestaurantsForProfile({
+      profile,
+      restaurants: [restaurant, mumbaiRestaurant],
+      destination,
+      filters: { city: 'Mumbai' },
+    });
+    expect(result.map((item) => item.restaurant.cityName)).toEqual(['Mumbai']);
     expect(() =>
       searchRestaurantsForProfile({
         profile,

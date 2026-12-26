@@ -701,17 +701,27 @@ async function registerRoutes(
     const filters = parseQuery(querySchema, request.query);
     const context = await users.getContext(user.id);
     if (context === null) throw new DomainError('NOT_FOUND', 'User profile was not found.');
-    const restaurants = await catalogue.listRestaurantsForCity(context.profile.cityName);
+    const searchCity = filters.city ?? context.profile.cityName;
+    const city = await catalogue.getCity(searchCity);
+    if (city === null) throw new DomainError('NOT_FOUND', 'Catalogue city was not found.');
+    const deliveryCityMatchesSearch = searchCity === context.destinationCityName;
+    const destination = deliveryCityMatchesSearch
+      ? context.destination
+      : { lat: city.centroidLat, lng: city.centroidLng };
+    const restaurants = await catalogue.listRestaurantsForCity(searchCity);
     return {
+      searchCity,
+      deliveryCityMatchesSearch,
+      etaBasis: deliveryCityMatchesSearch ? 'saved_delivery_address' : 'city_centroid',
       restaurants: searchRestaurantsForProfile({
         profile: {
-          cityName: context.profile.cityName,
+          cityName: searchCity,
           diet: context.profile.diet,
           allergens: context.profile.allergens,
           defaultBudgetPaise: context.profile.defaultBudgetPaise,
         },
         restaurants,
-        destination: context.destination,
+        destination,
         filters,
       }),
     };
@@ -727,9 +737,7 @@ async function registerRoutes(
     if (restaurant === null) throw new DomainError('NOT_FOUND', 'Restaurant was not found.');
     const context = await users.getContext(user.id);
     if (context === null) throw new DomainError('NOT_FOUND', 'User profile was not found.');
-    if (restaurant.cityName !== context.profile.cityName) {
-      throw new DomainError('CITY_MISMATCH', 'Restaurant is outside the user profile city.');
-    }
+    const deliveryCityMatchesSearch = restaurant.cityName === context.destinationCityName;
     return {
       restaurant: {
         id: restaurant.id,
@@ -740,6 +748,7 @@ async function registerRoutes(
         isOpen: restaurant.isOpen,
         priceBand: restaurant.priceBand,
       },
+      deliveryCityMatchesSearch,
     };
   });
 
@@ -754,20 +763,28 @@ async function registerRoutes(
     if (restaurant === null) throw new DomainError('NOT_FOUND', 'Restaurant was not found.');
     const context = await users.getContext(user.id);
     if (context === null) throw new DomainError('NOT_FOUND', 'User profile was not found.');
-    if (restaurant.cityName !== context.profile.cityName) {
-      throw new DomainError('CITY_MISMATCH', 'Restaurant is outside the user profile city.');
-    }
-    return filterMenuForProfile({
+    const city = await catalogue.getCity(restaurant.cityName);
+    if (city === null) throw new DomainError('NOT_FOUND', 'Catalogue city was not found.');
+    const deliveryCityMatchesSearch = restaurant.cityName === context.destinationCityName;
+    const destination = deliveryCityMatchesSearch
+      ? context.destination
+      : { lat: city.centroidLat, lng: city.centroidLng };
+    const menu = filterMenuForProfile({
       restaurant,
       profile: {
-        cityName: context.profile.cityName,
+        cityName: restaurant.cityName,
         diet: context.profile.diet,
         allergens: context.profile.allergens,
         defaultBudgetPaise: context.profile.defaultBudgetPaise,
       },
-      destination: context.destination,
+      destination,
       filters: query,
     });
+    return {
+      ...menu,
+      deliveryCityMatchesSearch,
+      etaBasis: deliveryCityMatchesSearch ? 'saved_delivery_address' : 'city_centroid',
+    };
   });
 
   app.get('/api/cart', { preHandler: auth }, async (request) =>
