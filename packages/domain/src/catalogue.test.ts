@@ -201,6 +201,26 @@ describe('catalogue menu filtering', () => {
     expect(lowBudget.dishes.map((item) => item.id)).toEqual(['D0003', 'D0006']);
   });
 
+  it('allows explicit temporary search and menu budgets above the saved profile budget', () => {
+    const lowBudgetProfile = { ...profile, defaultBudgetPaise: 10_000 };
+    const searched = searchRestaurantsForProfile({
+      profile: lowBudgetProfile,
+      restaurants: [restaurant],
+      destination,
+      filters: { maxBudgetRupees: 300 },
+    });
+    const menu = filterMenuForProfile({
+      restaurant,
+      profile: lowBudgetProfile,
+      destination,
+      filters: { maxDishPriceRupees: 300 },
+    });
+
+    expect(searched.length).toBeGreaterThan(0);
+    expect(menu.dishes.length).toBeGreaterThan(0);
+    expect(menu.dishes.every((dish) => dish.pricePaise <= 30_000)).toBe(true);
+  });
+
   it('applies query, price, spice, rating, Jain, ETA, and limit filters', () => {
     expect(
       filterMenuForProfile({
@@ -377,7 +397,7 @@ describe('catalogue restaurant search', () => {
     ).toEqual(['R002']);
   });
 
-  it('does not allow a request budget to relax the profile budget', () => {
+  it('allows an explicit search budget to differ from the saved profile budget', () => {
     const expensiveRestaurant: CatalogueRestaurant = {
       ...otherRestaurant,
       dishes: [
@@ -403,7 +423,7 @@ describe('catalogue restaurant search', () => {
       destination,
       filters: { maxBudgetRupees: 900 },
     });
-    expect(withLargerRequest).toEqual([]);
+    expect(withLargerRequest).toHaveLength(1);
 
     const withProfileEnough = searchRestaurantsForProfile({
       profile: { ...profile, defaultBudgetPaise: 50000 },

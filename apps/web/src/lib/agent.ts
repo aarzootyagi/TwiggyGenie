@@ -1,5 +1,6 @@
 import type { ActiveConstraints } from './conversation-state';
 import type { ToolName } from './mcp';
+import { clarificationForVagueConfirmation, extractSearchDirectives } from './search-directives';
 
 export interface AgentTool {
   name: string;
@@ -387,6 +388,15 @@ function toolDefinitions(tools: AgentTool[]) {
 }
 
 export async function runAgentTurn(input: AgentTurnInput): Promise<AgentTurnResult> {
+  const directives = extractSearchDirectives(input.message);
+  if (directives.vagueConfirmation) {
+    const clarification = clarificationForVagueConfirmation(input.history);
+    if (clarification) {
+      input.onDelta(clarification);
+      return { text: clarification, usedTools: [] };
+    }
+  }
+
   const definitions = toolDefinitions(input.tools);
   const messages: ModelMessage[] = [
     {
@@ -400,6 +410,7 @@ export async function runAgentTurn(input: AgentTurnInput): Promise<AgentTurnResu
     { role: 'user', content: input.message.slice(0, 4_000) },
   ];
   const usedTools: ToolName[] = [];
+  let lastSearchCount: number | undefined;
 
   for (let iteration = 0; iteration < 6; iteration += 1) {
     const completion = await input.complete(messages, definitions);
@@ -414,6 +425,7 @@ export async function runAgentTurn(input: AgentTurnInput): Promise<AgentTurnResu
       };
       const streamedText = await input.stream(messages, (chunk) => {
         pending += chunk;
+        if (lastSearchCount !== undefined) return;
         const sentenceBoundary = /[.!?](?:\s|$)/g;
         let boundary: RegExpExecArray | null;
         let consumed = 0;
@@ -424,6 +436,27 @@ export async function runAgentTurn(input: AgentTurnInput): Promise<AgentTurnResu
         }
         if (consumed > 0) pending = pending.slice(consumed);
       });
+      if (lastSearchCount !== undefined) {
+        if (lastSearchCount === 0) {
+          const grounded =
+            'I didn’t find any options matching those filters in the available catalogue. You can remove a filter or try another cuisine.';
+          input.onDelta(grounded);
+          return { text: grounded, usedTools };
+        }
+        const candidate = streamedText || pending || completion.content?.trim() || '';
+        if (
+          /\b(?:no|didn['’]?t|did not|couldn['’]?t|cannot)\s+(?:find|see|locate|match)\b|\bno\s+(?:results|options|restaurants)\b/i.test(
+            candidate,
+          )
+        ) {
+          const grounded = `I found ${lastSearchCount} matching restaurant${lastSearchCount === 1 ? '' : 's'} in the available catalogue.`;
+          input.onDelta(grounded);
+          return { text: grounded, usedTools };
+        }
+        const safe = enforceGroundedClaims(candidate || 'I found matching restaurants.', usedTools);
+        input.onDelta(safe);
+        return { text: safe, usedTools };
+      }
       if (streamedText && pending.length === 0 && finalText.length === 0) pending = streamedText;
       if (!pending && !finalText)
         pending = completion.content?.trim() || 'What would you like to eat?';
@@ -461,6 +494,9 @@ export async function runAgentTurn(input: AgentTurnInput): Promise<AgentTurnResu
         const result = await input.callTool(name, args);
         input.onToolFinish(name, result, false);
         usedTools.push(name);
+        if (name === 'search_restaurants') {
+          lastSearchCount = Array.isArray(result.restaurants) ? result.restaurants.length : 0;
+        }
         if (name === 'preview_order') {
           await input.onPreview(result);
           return {

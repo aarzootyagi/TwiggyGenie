@@ -268,7 +268,10 @@ export function filterMenuForProfile(params: {
   assertRestaurantOpen(restaurant);
 
   const travelMinutes = computeTravelMinutes(restaurant, destination);
-  const effectiveBudgetPaise = effectiveBudgetCap(profile.defaultBudgetPaise);
+  const effectiveBudgetPaise =
+    filters.maxDishPriceRupees === undefined
+      ? effectiveBudgetCap(profile.defaultBudgetPaise)
+      : filters.maxDishPriceRupees * 100;
 
   const eligible: MenuDishResult[] = [];
   for (const dish of restaurant.dishes) {
@@ -317,7 +320,12 @@ export function searchRestaurantsForProfile(params: {
 
   const requestedBudgetCap =
     filters.maxBudgetRupees === undefined ? null : filters.maxBudgetRupees * 100;
-  const effectiveBudgetPaise = effectiveBudgetCap(profile.defaultBudgetPaise, requestedBudgetCap);
+  // An explicit search ceiling is a temporary discovery filter, not a profile
+  // update. Cart operations still enforce the saved profile budget separately.
+  const effectiveBudgetPaise =
+    requestedBudgetCap === null
+      ? effectiveBudgetCap(profile.defaultBudgetPaise)
+      : requestedBudgetCap;
   const normalizedCuisine = filters.cuisine?.trim().toLowerCase();
 
   const matches: RestaurantSearchResult[] = [];

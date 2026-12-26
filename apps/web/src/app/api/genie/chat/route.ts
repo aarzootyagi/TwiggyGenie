@@ -7,6 +7,7 @@ import {
   type ConversationState,
 } from '@/lib/conversation-state';
 import { callWithConstraints, withMcp, type ToolName } from '@/lib/mcp';
+import { extractSearchDirectives, isProfilePreferenceOnlyRequest } from '@/lib/search-directives';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -151,10 +152,43 @@ export async function POST(request: Request) {
           role: 'USER',
           content: message,
         });
+        const directives = extractSearchDirectives(message);
+        if (isProfilePreferenceOnlyRequest(message)) {
+          const profilePatch = {
+            ...(directives.profileBudgetRupees === undefined
+              ? {}
+              : { budget: directives.profileBudgetRupees }),
+            ...(directives.profileCity === undefined ? {} : { city: directives.profileCity }),
+          };
+          await apiJson(request, '/api/me/profile', 'PATCH', profilePatch);
+          const updatedConstraints = { ...storedState.activeConstraints };
+          delete updatedConstraints.maxBudgetRupees;
+          await savePendingPreview(request, conversationId, {
+            ...storedState,
+            activeConstraints: updatedConstraints,
+            pendingPreview: undefined,
+          });
+          const confirmation =
+            directives.profileBudgetRupees !== undefined
+              ? `Your saved default budget is now ₹${directives.profileBudgetRupees}. This is separate from a temporary budget used only to search.`
+              : `Your delivery city is now ${directives.profileCity}.`;
+          await apiJson(request, `/api/conversations/${conversationId}/messages`, 'POST', {
+            role: 'ASSISTANT',
+            content: confirmation,
+          });
+          event(controller, { type: 'conversation', id: conversationId });
+          event(controller, { type: 'delta', text: confirmation });
+          event(controller, { type: 'done' });
+          return;
+        }
         const token = await bridgeToken(request);
         const activeConstraints: ActiveConstraints = {
           ...storedState.activeConstraints,
         };
+        if (directives.budgetRupees !== undefined) {
+          if (directives.budgetRupees === null) delete activeConstraints.maxBudgetRupees;
+          else activeConstraints.maxBudgetRupees = directives.budgetRupees;
+        }
         const model = await createConfiguredModelAdapter();
         let cart: unknown;
         let preview: unknown;
@@ -191,6 +225,17 @@ export async function POST(request: Request) {
               });
             },
             callTool: async (name, args) => {
+              if (directives.budgetRupees === null) {
+                delete args.maxBudgetRupees;
+                delete args.maxDishPriceRupees;
+              } else if (typeof directives.budgetRupees === 'number') {
+                if (name === 'search_restaurants') args.maxBudgetRupees = directives.budgetRupees;
+                else if (name === 'get_menu') args.maxDishPriceRupees = directives.budgetRupees;
+              }
+              if (name === 'search_restaurants') {
+                if (directives.cuisine === null) delete args.cuisine;
+                else if (directives.cuisine !== undefined) args.cuisine = directives.cuisine;
+              }
               for (const key of ['maxBudgetRupees', 'maxEtaMinutes', 'minSpiceLevel'] as const) {
                 if (typeof args[key] === 'number') activeConstraints[key] = args[key];
               }

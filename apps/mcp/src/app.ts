@@ -222,7 +222,7 @@ function registerTools(
     {
       title: 'Search restaurants',
       description:
-        'Search open restaurants and eligible dishes in the authenticated profile city. Diet, allergen, budget, and ETA policy is enforced by the domain.',
+        'Search open restaurants and eligible dishes in the authenticated profile city. Diet and allergen restrictions are enforced by the domain. An explicit budget filter is temporary discovery only; cart operations still enforce the saved profile budget.',
       inputSchema: searchRestaurantsInputSchema,
       outputSchema: restaurantsOutputSchema,
       annotations: {

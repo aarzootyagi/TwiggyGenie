@@ -53,4 +53,25 @@ describe('MCP constraint adapter', () => {
       minSpiceLevel: 3,
     });
   });
+
+  it('uses an explicitly changed temporary budget instead of the previous conversation budget', async () => {
+    const call = vi.fn(async (_name: ToolName, args: Record<string, unknown>) => args);
+
+    await callWithConstraints(
+      call,
+      'search_restaurants',
+      { maxBudgetRupees: 700 },
+      { maxBudgetRupees: 700 },
+    );
+
+    expect(call).toHaveBeenCalledWith('search_restaurants', { maxBudgetRupees: 700 });
+  });
+
+  it('does not reapply a cleared temporary budget when a broad search omits the filter', async () => {
+    const call = vi.fn(async (_name: ToolName, args: Record<string, unknown>) => args);
+
+    await callWithConstraints(call, 'search_restaurants', {}, {});
+
+    expect(call).toHaveBeenCalledWith('search_restaurants', {});
+  });
 });
