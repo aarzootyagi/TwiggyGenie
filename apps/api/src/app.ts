@@ -118,6 +118,12 @@ const addressSchema = addressFieldsSchema
 const querySchema = z
   .object({
     query: z.string().min(1).max(100).optional(),
+    ignoreBudget: z.preprocess((value) => {
+      if (value === undefined || typeof value === 'boolean') return value;
+      if (value === 'true') return true;
+      if (value === 'false') return false;
+      return value;
+    }, z.boolean().optional()),
     cuisine: z
       .enum([
         'Biryani',
@@ -990,6 +996,12 @@ async function registerRoutes(
 const getMenuQuerySchema = z
   .object({
     query: z.string().min(1).max(100).optional(),
+    ignoreBudget: z.preprocess((value) => {
+      if (value === undefined || typeof value === 'boolean') return value;
+      if (value === 'true') return true;
+      if (value === 'false') return false;
+      return value;
+    }, z.boolean().optional()),
     maxDishPriceRupees: z.coerce.number().int().positive().optional(),
     maxEtaMinutes: z.coerce.number().int().min(1).max(180).optional(),
     minSpiceLevel: z.coerce.number().int().min(0).max(5).optional(),

@@ -6,6 +6,7 @@ import {
   type ActiveConstraints,
   type ConversationState,
 } from '@/lib/conversation-state';
+import { isRetryOfLastUserMessage } from '@/lib/chat-retry';
 import { callWithConstraints, withMcp, type ToolName } from '@/lib/mcp';
 import { extractSearchDirectives, isProfilePreferenceOnlyRequest } from '@/lib/search-directives';
 
@@ -148,10 +149,17 @@ export async function POST(request: Request) {
           await apiJson(request, `/api/conversations/${conversationId}`),
         );
         const storedState = openConversationState(storedConversation.stateJson);
-        await apiJson(request, `/api/conversations/${conversationId}/messages`, 'POST', {
-          role: 'USER',
-          content: message,
-        });
+        event(controller, { type: 'conversation', id: conversationId });
+        const storedMessages = Array.isArray(storedConversation.messages)
+          ? storedConversation.messages.map(object)
+          : [];
+        const retryingUnansweredMessage = isRetryOfLastUserMessage(storedMessages, message);
+        if (!retryingUnansweredMessage) {
+          await apiJson(request, `/api/conversations/${conversationId}/messages`, 'POST', {
+            role: 'USER',
+            content: message,
+          });
+        }
         const directives = extractSearchDirectives(message);
         if (isProfilePreferenceOnlyRequest(message)) {
           const profilePatch = {
@@ -177,7 +185,6 @@ export async function POST(request: Request) {
             role: 'ASSISTANT',
             content: confirmation,
           });
-          event(controller, { type: 'conversation', id: conversationId });
           event(controller, { type: 'delta', text: confirmation });
           event(controller, { type: 'done' });
           return;
@@ -187,8 +194,13 @@ export async function POST(request: Request) {
           ...storedState.activeConstraints,
         };
         if (directives.budgetRupees !== undefined) {
-          if (directives.budgetRupees === null) delete activeConstraints.maxBudgetRupees;
-          else activeConstraints.maxBudgetRupees = directives.budgetRupees;
+          if (directives.budgetRupees === null) {
+            delete activeConstraints.maxBudgetRupees;
+            activeConstraints.ignoreBudget = true;
+          } else {
+            activeConstraints.maxBudgetRupees = directives.budgetRupees;
+            delete activeConstraints.ignoreBudget;
+          }
         }
         if (directives.searchCity !== undefined) {
           if (directives.searchCity === null) delete activeConstraints.city;
@@ -198,9 +210,10 @@ export async function POST(request: Request) {
         let cart: unknown;
         let preview: unknown;
         const options: Array<{ restaurant: unknown; dishes: unknown[] }> = [];
-        const history = (
-          Array.isArray(storedConversation.messages) ? storedConversation.messages : []
-        )
+        const historyMessages = retryingUnansweredMessage
+          ? storedMessages.slice(0, -1)
+          : storedMessages;
+        const history = historyMessages
           .map((value) => object(value))
           .filter(
             (item) =>
@@ -233,7 +246,9 @@ export async function POST(request: Request) {
               if (directives.budgetRupees === null) {
                 delete args.maxBudgetRupees;
                 delete args.maxDishPriceRupees;
+                if (name === 'search_restaurants' || name === 'get_menu') args.ignoreBudget = true;
               } else if (typeof directives.budgetRupees === 'number') {
+                delete args.ignoreBudget;
                 if (name === 'search_restaurants') args.maxBudgetRupees = directives.budgetRupees;
                 else if (name === 'get_menu') args.maxDishPriceRupees = directives.budgetRupees;
               }
@@ -311,7 +326,6 @@ export async function POST(request: Request) {
           role: 'ASSISTANT',
           content: reply,
         });
-        event(controller, { type: 'conversation', id: conversationId });
         if (options.length > 0)
           event(controller, {
             type: 'results',

@@ -9,6 +9,7 @@ export interface PendingPreview {
 
 export interface ActiveConstraints {
   maxBudgetRupees?: number;
+  ignoreBudget?: boolean;
   maxEtaMinutes?: number;
   minSpiceLevel?: number;
   city?: string;

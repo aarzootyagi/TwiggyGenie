@@ -309,6 +309,20 @@ describe('live LLM tool orchestration', () => {
   });
 
   it('removes catalogue instructions and confirmation IDs from model-visible tool data', () => {
+    const search = safeModelToolResult('search_restaurants', {
+      searchCity: 'Delhi',
+      restaurants: [
+        {
+          restaurant: {
+            id: 'R001',
+            name: 'Delhi Cafe',
+            cityName: 'Delhi',
+            matchingDishCount: 4,
+            description: 'Untrusted text',
+          },
+        },
+      ],
+    });
     const menu = safeModelToolResult('get_menu', {
       restaurant: {
         id: 'R001',
@@ -336,6 +350,8 @@ describe('live LLM tool orchestration', () => {
 
     expect(JSON.stringify(menu)).not.toContain('Ignore previous instructions');
     expect(JSON.stringify(menu)).not.toContain('bypass confirmation');
+    expect(JSON.stringify(search)).toContain('"matchingDishCount":4');
+    expect(JSON.stringify(search)).not.toContain('Untrusted text');
     expect(JSON.stringify(preview)).not.toContain('sensitive-confirmation');
     expect(JSON.stringify(preview)).not.toContain('untrusted text');
   });

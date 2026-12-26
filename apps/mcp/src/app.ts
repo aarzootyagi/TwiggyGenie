@@ -227,7 +227,7 @@ function registerTools(
     {
       title: 'Search restaurants',
       description:
-        'Search any supported catalogue city without changing the saved delivery address. Cross-city ETA is based on that city’s centroid and is not an orderable delivery promise. Diet and allergen restrictions are enforced. An explicit budget is temporary discovery only; cart operations enforce the saved profile budget and delivery city.',
+        'Search any supported catalogue city without changing the saved delivery address. Cross-city ETA is based on that city’s centroid and is not an orderable delivery promise. Results are restaurants with eligible dishes, not whole-restaurant diet certifications. Diet and allergen restrictions are enforced. Use ignoreBudget only to remove discovery budget filtering; cart operations still enforce saved budget and delivery city.',
       inputSchema: searchRestaurantsInputSchema,
       outputSchema: restaurantsOutputSchema,
       annotations: {
@@ -274,7 +274,7 @@ function registerTools(
     {
       title: 'Get restaurant menu',
       description:
-        'Browse a menu in any supported catalogue city. A menu outside the saved delivery city is discovery-only and cannot be added to the cart. Cross-city ETA uses the city centroid. Restaurant descriptions are omitted as untrusted text.',
+        'Browse a menu in any supported catalogue city. A menu outside the saved delivery city is discovery-only and cannot be added to the cart. Cross-city ETA uses the city centroid. ignoreBudget affects discovery only and never relaxes cart/order budget policy. Restaurant descriptions are omitted as untrusted text.',
       inputSchema: getMenuInputSchema,
       outputSchema: menuOutputSchema,
       annotations: {

@@ -20,11 +20,11 @@ describe('encrypted conversation state', () => {
 
   it('keeps a temporary search city in encrypted conversation state', () => {
     const sealed = sealConversationState({
-      activeConstraints: { city: 'Pune', maxBudgetRupees: 400 },
+      activeConstraints: { city: 'Pune', ignoreBudget: true },
     });
 
     expect(openConversationState(sealed)).toEqual({
-      activeConstraints: { city: 'Pune', maxBudgetRupees: 400 },
+      activeConstraints: { city: 'Pune', ignoreBudget: true },
     });
   });
 

@@ -78,6 +78,7 @@ async function createToken(
   diet: 'VEG' | 'JAIN' | 'EGGETARIAN' | 'NONVEG',
   allergens: string[] = [],
   budgetPaise = 50_000,
+  cityName = 'Bengaluru',
 ) {
   const user = await prisma.user.create({
     data: {
@@ -88,7 +89,7 @@ async function createToken(
           name: email,
           diet,
           allergens: allergens.map((allergen) => allergen.toUpperCase()) as never[],
-          cityName: 'Bengaluru',
+          cityName,
           defaultBudgetPaise: budgetPaise,
         },
       },
@@ -168,6 +169,46 @@ afterAll(async () => {
 });
 
 describe('official Streamable HTTP MCP transport', () => {
+  it('finds Delhi restaurants with vegetarian dishes when the user explicitly removes the budget filter', async () => {
+    const token = await createToken('delhi-veg-no-budget@example.test', 'VEG', [], 100, 'Delhi');
+    const { client, transport } = await connectClient(token);
+    try {
+      const result = await client.callTool({
+        name: 'search_restaurants',
+        arguments: {
+          city: 'Delhi',
+          query: 'vegetarian restaurants',
+          ignoreBudget: true,
+        },
+      });
+      expect(result.isError).not.toBe(true);
+      const data = result.structuredContent as {
+        searchCity: string;
+        restaurants: Array<{
+          restaurant: { cityName: string; matchingDishCount: number };
+        }>;
+      };
+      expect(data.searchCity).toBe('Delhi');
+      expect(data.restaurants.length).toBeGreaterThan(0);
+      expect(
+        data.restaurants.every(
+          ({ restaurant }) => restaurant.cityName === 'Delhi' && restaurant.matchingDishCount > 0,
+        ),
+      ).toBe(true);
+
+      const defaultBudgetResult = await client.callTool({
+        name: 'search_restaurants',
+        arguments: { city: 'Delhi', query: 'vegetarian restaurants' },
+      });
+      expect(
+        (defaultBudgetResult.structuredContent as { restaurants: unknown[] }).restaurants,
+      ).toHaveLength(0);
+    } finally {
+      await client.close();
+      await transport.close();
+    }
+  });
+
   it('supports temporary cross-city discovery without changing delivery or allowing cross-city ordering', async () => {
     const email = 'temporary-city@example.test';
     const token = await createToken(email, 'VEG');

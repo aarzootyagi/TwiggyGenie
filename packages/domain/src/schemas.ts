@@ -26,6 +26,10 @@ const etaLimitSchema = z.number().int().min(1).max(180);
 
 const commonFilterFields = {
   query: z.string().min(1).max(100).optional(),
+  ignoreBudget: z
+    .boolean()
+    .optional()
+    .describe('For discovery only, do not apply the saved profile budget or a price ceiling.'),
   maxDishPriceRupees: positiveRupeesSchema.optional(),
   maxEtaMinutes: etaLimitSchema.optional(),
   minSpiceLevel: proteinSpiceSchema.optional(),

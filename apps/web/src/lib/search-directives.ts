@@ -75,7 +75,7 @@ export function extractSearchDirectives(message: string): SearchDirectives {
   if (cuisine) {
     directives.cuisine = cuisine;
   } else if (
-    /\b(?:any cuisine|all cuisines|no cuisine preference|broaden|broader|anything is fine|broad search|search broadly|without (?:any )?filters|start (?:a )?fresh search)\b/i.test(
+    /\b(?:any cuisine|all cuisines|no cuisine preference|broaden|broader|anything is fine|broad search|search broadly|without (?:any )?filters|start (?:a )?fresh search|all (?:the )?(?:vegetarian|veg) restaurants?)\b/i.test(
       text,
     )
   ) {

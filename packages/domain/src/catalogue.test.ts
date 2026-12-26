@@ -138,6 +138,19 @@ const profile: CatalogueProfile = {
 };
 
 describe('catalogue menu filtering', () => {
+  it('ignores discovery budget only while retaining vegetarian dish filtering', () => {
+    const result = filterMenuForProfile({
+      restaurant,
+      profile: { ...profile, defaultBudgetPaise: 1_000 },
+      destination,
+      filters: { ignoreBudget: true },
+    });
+
+    expect(result.dishes.length).toBeGreaterThan(0);
+    expect(result.dishes.every((item) => item.vegType === 'VEG')).toBe(true);
+    expect(result.dishes.some((item) => item.pricePaise > 1_000)).toBe(true);
+  });
+
   it('filters dishes by profile diet, allergens, unknown metadata, and budget', () => {
     const result = filterMenuForProfile({
       restaurant,
@@ -318,6 +331,32 @@ describe('catalogue menu filtering', () => {
 });
 
 describe('catalogue restaurant search', () => {
+  it('finds Delhi restaurants with eligible vegetarian dishes without using the saved budget', () => {
+    const delhiRestaurant = { ...restaurant, cityName: 'Delhi' };
+    const constrainedProfile = { ...profile, defaultBudgetPaise: 1_000 };
+
+    const defaultBudgetResults = searchRestaurantsForProfile({
+      profile: constrainedProfile,
+      restaurants: [delhiRestaurant],
+      destination,
+      filters: { city: 'Delhi', query: 'vegetarian restaurants' },
+    });
+    const noBudgetResults = searchRestaurantsForProfile({
+      profile: constrainedProfile,
+      restaurants: [delhiRestaurant],
+      destination,
+      filters: { city: 'Delhi', query: 'vegetarian restaurants', ignoreBudget: true },
+    });
+
+    expect(defaultBudgetResults).toEqual([]);
+    expect(noBudgetResults).toHaveLength(1);
+    expect(noBudgetResults[0]?.restaurant.cityName).toBe('Delhi');
+    expect(noBudgetResults[0]?.restaurant.matchingDishCount).toBe(
+      delhiRestaurant.dishes.filter((item) => item.vegType === 'VEG').length,
+    );
+    expect('isVegetarian' in delhiRestaurant).toBe(false);
+  });
+
   it('filters city, open status, rating, cuisine, query, dish eligibility, and sorts by rating', () => {
     const results = searchRestaurantsForProfile({
       profile,

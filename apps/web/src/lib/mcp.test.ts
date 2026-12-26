@@ -85,4 +85,18 @@ describe('MCP constraint adapter', () => {
       city: 'Pune',
     });
   });
+
+  it('preserves an explicit no-budget discovery request across search and menu calls', async () => {
+    const call = vi.fn(async (_name: ToolName, args: Record<string, unknown>) => args);
+    const constraints = { ignoreBudget: true };
+
+    await callWithConstraints(call, 'search_restaurants', {}, constraints);
+    await callWithConstraints(call, 'get_menu', { restaurantId: 'R001' }, constraints);
+
+    expect(call).toHaveBeenNthCalledWith(1, 'search_restaurants', { ignoreBudget: true });
+    expect(call).toHaveBeenNthCalledWith(2, 'get_menu', {
+      restaurantId: 'R001',
+      ignoreBudget: true,
+    });
+  });
 });

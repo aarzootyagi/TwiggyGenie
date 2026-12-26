@@ -45,6 +45,7 @@ export interface CatalogueProfile {
 export interface MenuFilters {
   query?: string;
   maxDishPriceRupees?: number;
+  ignoreBudget?: boolean;
   maxEtaMinutes?: number;
   minSpiceLevel?: number;
   maxSpiceLevel?: number;
@@ -57,6 +58,7 @@ export interface SearchFilters {
   query?: string;
   cuisine?: string;
   city?: string;
+  ignoreBudget?: boolean;
   minRating?: number;
   maxDishPriceRupees?: number;
   maxBudgetRupees?: number;
@@ -269,9 +271,11 @@ export function filterMenuForProfile(params: {
 
   const travelMinutes = computeTravelMinutes(restaurant, destination);
   const effectiveBudgetPaise =
-    filters.maxDishPriceRupees === undefined
-      ? effectiveBudgetCap(profile.defaultBudgetPaise)
-      : filters.maxDishPriceRupees * 100;
+    filters.ignoreBudget === true
+      ? Number.MAX_SAFE_INTEGER
+      : filters.maxDishPriceRupees === undefined
+        ? effectiveBudgetCap(profile.defaultBudgetPaise)
+        : filters.maxDishPriceRupees * 100;
 
   const eligible: MenuDishResult[] = [];
   for (const dish of restaurant.dishes) {
@@ -320,13 +324,14 @@ export function searchRestaurantsForProfile(params: {
 
   const requestedBudgetCap =
     filters.maxBudgetRupees === undefined ? null : filters.maxBudgetRupees * 100;
-  // An explicit search ceiling is a temporary discovery filter, not a profile
-  // update. Cart operations still enforce the saved profile budget separately.
   const effectiveBudgetPaise =
-    requestedBudgetCap === null
-      ? effectiveBudgetCap(profile.defaultBudgetPaise)
-      : requestedBudgetCap;
+    filters.ignoreBudget === true
+      ? Number.MAX_SAFE_INTEGER
+      : requestedBudgetCap === null
+        ? effectiveBudgetCap(profile.defaultBudgetPaise)
+        : requestedBudgetCap;
   const normalizedCuisine = filters.cuisine?.trim().toLowerCase();
+  const normalizedQuery = normalizeRestaurantSearchQuery(filters.query);
 
   const matches: RestaurantSearchResult[] = [];
   for (const restaurant of restaurants) {
@@ -343,8 +348,8 @@ export function searchRestaurantsForProfile(params: {
     ) {
       continue;
     }
-    if (filters.query !== undefined && filters.query.trim() !== '') {
-      const needle = filters.query.trim().toLowerCase();
+    if (normalizedQuery !== undefined) {
+      const needle = normalizedQuery;
       if (
         !restaurant.name.toLowerCase().includes(needle) &&
         !restaurant.cuisine.toLowerCase().includes(needle)
@@ -404,6 +409,19 @@ export function searchRestaurantsForProfile(params: {
 
   const limit = filters.limit ?? 20;
   return matches.slice(0, limit);
+}
+
+function normalizeRestaurantSearchQuery(query: string | undefined): string | undefined {
+  if (query === undefined) return undefined;
+  const normalized = query.trim().toLowerCase();
+  if (
+    /^(?:(?:all|only|strictly)\s+)?(?:veg|vegetarian|vegetarian-friendly)(?:\s+(?:restaurants?|places?))?$/.test(
+      normalized,
+    )
+  ) {
+    return undefined;
+  }
+  return normalized || undefined;
 }
 
 export function computeDishEtaForProfile(

@@ -49,6 +49,18 @@ describe('search turn directives', () => {
     expect(isProfilePreferenceOnlyRequest('Show me options in Pune')).toBe(false);
   });
 
+  it('clears stale cuisine and budget filters for an all-vegetarian no-budget request', () => {
+    expect(
+      extractSearchDirectives(
+        'Find all vegetarian restaurants in Delhi without applying a budget filter.',
+      ),
+    ).toMatchObject({
+      searchCity: 'Delhi',
+      cuisine: null,
+      budgetRupees: null,
+    });
+  });
+
   it.each(['yes', 'sure', 'go ahead'])('marks vague confirmation "%s"', (message) => {
     expect(extractSearchDirectives(message).vagueConfirmation).toBe(true);
   });
