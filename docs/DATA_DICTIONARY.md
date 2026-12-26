@@ -6,6 +6,12 @@
 **Dataset version:** `twiggy_genie_v1` (as named by the source README)  
 **Status:** source inventory and implemented import contract
 
+## 0. Coverage audit and expansion status
+
+The verified source release currently provides **120 restaurants and 3,000 dishes across six cities**, with eight restaurant cuisines, 230 dish-name variants built from 46 base families, prices from ₹92–₹706, and veg/egg/non-veg plus Jain metadata. Open availability is 111 restaurants; nine are marked closed. The cuisine-by-city matrix and dietary/allergen counts below are the authoritative coverage audit. Cuisine availability is uneven: Pune has no Biryani, Mumbai and Hyderabad have no Desserts, and Hyderabad has no Chinese restaurants. There is no standalone dish-category field, so categories beyond the eight cuisine labels cannot be reliably inferred from names.
+
+**No catalogue expansion was imported in this audit.** The source archive has no license file, no additional verified/licensed dataset is present in this checkout, and the current importer treats the pinned 120/3,000 release as authoritative and prunes rows outside its source IDs. Adding invented real-world menu or availability claims, or hand-appending rows that a normal import would delete, would be unsafe. Expand only after obtaining a documented licensed source and updating the importer’s integrity, stable-ID, relationship, allergen, and idempotency contract together. The current catalogue’s coverage limitations remain genuine and should be surfaced to interviewers rather than hidden with fabricated matches.
+
 ## 1. Provenance and inventory
 
 | Item                | Value                                                                              |
