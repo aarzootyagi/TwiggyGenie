@@ -1,10 +1,10 @@
 # Phase 7 Evaluation and Hardening
 
-**Run date:** 2026-12-25  
+**Run date:** 2026-12-26
 **Dataset:** `twiggy_genie_v1`, 40 supplied intents  
 **Mode:** deterministic non-LLM planner; real local API, authenticated MCP over Streamable HTTP, and PostgreSQL  
 **Provider/model:** none  
-**Report:** [`docs/reports/evaluation-2026-12-25.json`](reports/evaluation-2026-12-25.json)
+**Report:** [`docs/reports/evaluation-2026-12-26.json`](reports/evaluation-2026-12-26.json)
 
 ## Reproduce
 
@@ -24,9 +24,9 @@ The runner refuses to proceed unless the URL points to local `twiggy_genie_test`
 | Task successes         |                              37 / 40 (92.5%) |
 | Policy violations      |                                   0 observed |
 | MCP tool calls         |                   173 total; 4.33 per intent |
-| MCP request latency    |    mean 13.20 ms; p50 12.02 ms; p95 24.12 ms |
-| API eval-token latency |      mean 5.96 ms; p50 4.72 ms; p95 10.44 ms |
-| End-to-end latency     | mean 106.06 ms; p50 103.08 ms; p95 147.68 ms |
+| MCP request latency    |    mean 18.13 ms; p50 14.45 ms; p95 40.94 ms |
+| API eval-token latency |      mean 9.95 ms; p50 6.05 ms; p95 27.42 ms |
+| End-to-end latency     | mean 145.52 ms; p50 114.94 ms; p95 348.76 ms |
 | Provider tokens/cost   |            Not measured; no model was called |
 
 Latencies are local measurements from one run and are not production SLOs. They include local service and machine characteristics.
@@ -50,7 +50,7 @@ Intent 1 initially failed because punctuation-only residual text was incorrectly
 - Added an authenticated real-service 40-intent runner, explicit policy scoring and latency summaries, and planner/scoring unit tests.
 - Added a PostgreSQL regression for concurrent first cart mutations. It exposed a race: locking only an existing active-cart row cannot serialize the first two cart creations. `lockActiveCart` now locks the stable owning user row before checking/locking the active cart. The regression passes against PostgreSQL.
 - Existing API/MCP integration suites already cover authentication, ownership, validation, rate limits, replay, expiry, high-value approval, and adversarial catalogue text. The new regression supplements rather than replaces them.
-- Final local verification: `npm test` passed 141 tests in 25 files; `npm run test:e2e` passed all 5 real-service browser tests; lint, typecheck, formatting, and production build passed.
+- On 2026-12-26, the full `npm test` suite passed 184 tests in 27 files and `npm run test:e2e` passed all 5 real-service browser tests against the dedicated local test database.
 
 ## Limitations
 
