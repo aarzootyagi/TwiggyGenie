@@ -37,10 +37,12 @@ export interface CartDish {
 
 export interface CartRestaurant extends Coordinates {
   id: string;
+  cityName: string;
   isOpen: boolean;
 }
 
 export interface CartProfile {
+  deliveryCityName: string;
   diet: ProfileDiet;
   allergens: readonly CanonicalAllergen[];
   defaultBudgetPaise: number;
@@ -181,7 +183,6 @@ export function applyAddToCart(params: CartMutationParams): CartMutationResult {
   if (selectedDish.restaurantId !== restaurant.id) {
     throw new DomainError('INVALID_ARGUMENT', 'Dish does not belong to the selected restaurant.');
   }
-
   if (
     cart.items.length > 0 &&
     cart.restaurantId !== null &&
@@ -193,6 +194,8 @@ export function applyAddToCart(params: CartMutationParams): CartMutationResult {
       { cartRestaurantId: cart.restaurantId, dishRestaurantId: selectedDish.restaurantId },
     );
   }
+
+  assertDeliveryCity(profile.deliveryCityName, restaurant.cityName);
 
   assertDishAllowedForProfile(profile, {
     id: selectedDish.id,
@@ -380,6 +383,7 @@ export function evaluateCart(params: EvaluateCartParams): CartEvaluation {
     throw new DomainError('CART_EMPTY', 'Cannot evaluate an empty cart.');
   }
 
+  assertDeliveryCity(profile.deliveryCityName, restaurant.cityName);
   assertRestaurantOpen(restaurant);
 
   if (cart.restaurantId !== null && cart.restaurantId !== restaurant.id) {
@@ -447,4 +451,14 @@ export function evaluateCart(params: EvaluateCartParams): CartEvaluation {
     travelMinutes: eta.travelMinutes,
     etaMinutes: eta.etaMinutes,
   };
+}
+
+function assertDeliveryCity(deliveryCityName: string, restaurantCityName: string): void {
+  if (deliveryCityName !== restaurantCityName) {
+    throw new DomainError(
+      'CITY_MISMATCH',
+      'This restaurant is outside the saved delivery city. Change the delivery address before ordering.',
+      { deliveryCityName, restaurantCityName },
+    );
+  }
 }

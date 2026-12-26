@@ -20,8 +20,20 @@ function expectDomainError(fn: () => unknown, code: string): void {
   expect((caught as DomainError).code).toBe(code);
 }
 
-const restaurantA: CartRestaurant = { id: 'R001', isOpen: true, lat: 12.97, lng: 77.59 };
-const restaurantB: CartRestaurant = { id: 'R002', isOpen: true, lat: 12.98, lng: 77.6 };
+const restaurantA: CartRestaurant = {
+  id: 'R001',
+  cityName: 'Bengaluru',
+  isOpen: true,
+  lat: 12.97,
+  lng: 77.59,
+};
+const restaurantB: CartRestaurant = {
+  id: 'R002',
+  cityName: 'Mumbai',
+  isOpen: true,
+  lat: 12.98,
+  lng: 77.6,
+};
 const destination = { lat: 12.97, lng: 77.59 };
 
 const dishes: readonly CartDish[] = [
@@ -95,6 +107,7 @@ const dishes: readonly CartDish[] = [
 const dishesById = new Map(dishes.map((dish) => [dish.id, dish]));
 
 const baseProfile: CartProfile = {
+  deliveryCityName: 'Bengaluru',
   diet: 'VEG',
   allergens: [],
   defaultBudgetPaise: 200000,
@@ -148,6 +161,29 @@ function add(
 }
 
 describe('cart mutations', () => {
+  it('blocks cross-city adds and order evaluation but allows clearing the old cart', () => {
+    expectDomainError(
+      () => add(emptyCart(), 'D0006', 1, { restaurant: restaurantB }),
+      'CITY_MISMATCH',
+    );
+
+    const crossCityCart = emptyCart({
+      restaurantId: restaurantB.id,
+      items: [{ dishId: 'D0006', quantity: 1, notes: null }],
+    });
+    expectDomainError(
+      () =>
+        evaluateCart({
+          cart: crossCityCart,
+          profile: baseProfile,
+          restaurant: restaurantB,
+          dishesById,
+          destination,
+        }),
+      'CITY_MISMATCH',
+    );
+    expect(add(crossCityCart, 'D0006', 0, { restaurant: restaurantB }).state.items).toEqual([]);
+  });
   it('adds lines, treats quantity as absolute, updates notes, and bumps version', () => {
     const first = add(emptyCart(), 'D0001', 1, { notes: 'less oil' });
     expect(first.state).toEqual({
@@ -239,7 +275,7 @@ describe('cart mutations', () => {
     );
   });
 
-  it('allows adding a dish from another restaurant only after the cart is emptied', () => {
+  it('blocks adding from a different city even after the cart is emptied', () => {
     const first = add(emptyCart(), 'D0001', 1);
     expectDomainError(
       () =>
@@ -255,16 +291,18 @@ describe('cart mutations', () => {
     );
 
     const cleared = add(first.state, 'D0001', 0);
-    const fromOther = applyAddToCart({
-      cart: cleared.state,
-      input: { dishId: 'D0006', quantity: 1 },
-      profile: baseProfile,
-      restaurant: restaurantB,
-      dishesById,
-      destination,
-    });
-    expect(fromOther.state.restaurantId).toBe('R002');
-    expect(fromOther.state.items).toEqual([{ dishId: 'D0006', quantity: 1, notes: null }]);
+    expectDomainError(
+      () =>
+        applyAddToCart({
+          cart: cleared.state,
+          input: { dishId: 'D0006', quantity: 1 },
+          profile: baseProfile,
+          restaurant: restaurantB,
+          dishesById,
+          destination,
+        }),
+      'CITY_MISMATCH',
+    );
   });
 
   it('tightens budget and ETA caps on requests and never relaxes existing limits', () => {

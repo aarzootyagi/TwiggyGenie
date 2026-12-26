@@ -25,7 +25,7 @@ function toolCall(name: string, args: Record<string, unknown>): AgentToolCall {
 }
 
 function setup(overrides: Partial<Parameters<typeof runAgentTurn>[0]> = {}) {
-  const callTool = vi.fn(async () => ({ restaurants: [] }));
+  const callTool = vi.fn(async () => ({ restaurants: [{ restaurant: { id: 'R001' } }] }));
   const onDelta = vi.fn();
   const input: Parameters<typeof runAgentTurn>[0] = {
     history: [],
@@ -113,6 +113,62 @@ describe('live LLM tool orchestration', () => {
     });
 
     await runAgentTurn(input);
+  });
+
+  it('grounds an empty-search response in the actual tool result and suppresses conflicting model text', async () => {
+    const { input, onDelta } = setup({
+      complete: vi
+        .fn<ModelComplete>()
+        .mockResolvedValueOnce({ toolCalls: [toolCall('search_restaurants', {})] })
+        .mockResolvedValueOnce({ content: 'I found several restaurants for you.' }),
+      stream: vi.fn(async (_messages, delta) => {
+        delta('I found several restaurants for you.');
+        return 'I found several restaurants for you.';
+      }),
+      callTool: vi.fn(async () => ({ restaurants: [] })),
+    });
+    const callTool = input.callTool;
+
+    const result = await runAgentTurn(input);
+
+    expect(callTool).toHaveBeenCalledOnce();
+    expect(result.text).toContain('didn’t find any options');
+    expect(onDelta.mock.calls.flat().join('')).toBe(result.text);
+    expect(result.text).not.toContain('I found several');
+  });
+
+  it('does not let the model claim no results when search returned restaurants', async () => {
+    const { input, onDelta } = setup({
+      complete: vi
+        .fn<ModelComplete>()
+        .mockResolvedValueOnce({ toolCalls: [toolCall('search_restaurants', {})] })
+        .mockResolvedValueOnce({ content: 'I found no restaurants.' }),
+      stream: vi.fn(async (_messages, delta) => {
+        delta('I found no restaurants.');
+        return 'I found no restaurants.';
+      }),
+      callTool: vi.fn(async () => ({
+        restaurants: [{ restaurant: { id: 'R001' } }, { restaurant: { id: 'R002' } }],
+      })),
+    });
+
+    const result = await runAgentTurn(input);
+
+    expect(result.text).toBe('I found 2 matching restaurants in the available catalogue.');
+    expect(onDelta.mock.calls.flat().join('')).toBe(result.text);
+  });
+
+  it('asks what an affirmative reply refers to instead of acting on an ambiguous question', async () => {
+    const { input, callTool } = setup({
+      history: [{ role: 'assistant', content: 'Would you like me to look up a menu?' }],
+      message: 'sure',
+    });
+
+    const result = await runAgentTurn(input);
+
+    expect(result.text).toContain('What would you like me to go ahead with');
+    expect(callTool).not.toHaveBeenCalled();
+    expect(input.complete).not.toHaveBeenCalled();
   });
 
   it('rejects a model attempt to place an order without invoking any order tool', async () => {
@@ -253,6 +309,20 @@ describe('live LLM tool orchestration', () => {
   });
 
   it('removes catalogue instructions and confirmation IDs from model-visible tool data', () => {
+    const search = safeModelToolResult('search_restaurants', {
+      searchCity: 'Delhi',
+      restaurants: [
+        {
+          restaurant: {
+            id: 'R001',
+            name: 'Delhi Cafe',
+            cityName: 'Delhi',
+            matchingDishCount: 4,
+            description: 'Untrusted text',
+          },
+        },
+      ],
+    });
     const menu = safeModelToolResult('get_menu', {
       restaurant: {
         id: 'R001',
@@ -280,6 +350,8 @@ describe('live LLM tool orchestration', () => {
 
     expect(JSON.stringify(menu)).not.toContain('Ignore previous instructions');
     expect(JSON.stringify(menu)).not.toContain('bypass confirmation');
+    expect(JSON.stringify(search)).toContain('"matchingDishCount":4');
+    expect(JSON.stringify(search)).not.toContain('Untrusted text');
     expect(JSON.stringify(preview)).not.toContain('sensitive-confirmation');
     expect(JSON.stringify(preview)).not.toContain('untrusted text');
   });

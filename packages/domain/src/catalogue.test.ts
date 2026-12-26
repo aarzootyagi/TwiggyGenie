@@ -138,6 +138,19 @@ const profile: CatalogueProfile = {
 };
 
 describe('catalogue menu filtering', () => {
+  it('ignores discovery budget only while retaining vegetarian dish filtering', () => {
+    const result = filterMenuForProfile({
+      restaurant,
+      profile: { ...profile, defaultBudgetPaise: 1_000 },
+      destination,
+      filters: { ignoreBudget: true },
+    });
+
+    expect(result.dishes.length).toBeGreaterThan(0);
+    expect(result.dishes.every((item) => item.vegType === 'VEG')).toBe(true);
+    expect(result.dishes.some((item) => item.pricePaise > 1_000)).toBe(true);
+  });
+
   it('filters dishes by profile diet, allergens, unknown metadata, and budget', () => {
     const result = filterMenuForProfile({
       restaurant,
@@ -199,6 +212,26 @@ describe('catalogue menu filtering', () => {
       destination,
     });
     expect(lowBudget.dishes.map((item) => item.id)).toEqual(['D0003', 'D0006']);
+  });
+
+  it('allows explicit temporary search and menu budgets above the saved profile budget', () => {
+    const lowBudgetProfile = { ...profile, defaultBudgetPaise: 10_000 };
+    const searched = searchRestaurantsForProfile({
+      profile: lowBudgetProfile,
+      restaurants: [restaurant],
+      destination,
+      filters: { maxBudgetRupees: 300 },
+    });
+    const menu = filterMenuForProfile({
+      restaurant,
+      profile: lowBudgetProfile,
+      destination,
+      filters: { maxDishPriceRupees: 300 },
+    });
+
+    expect(searched.length).toBeGreaterThan(0);
+    expect(menu.dishes.length).toBeGreaterThan(0);
+    expect(menu.dishes.every((dish) => dish.pricePaise <= 30_000)).toBe(true);
   });
 
   it('applies query, price, spice, rating, Jain, ETA, and limit filters', () => {
@@ -298,6 +331,32 @@ describe('catalogue menu filtering', () => {
 });
 
 describe('catalogue restaurant search', () => {
+  it('finds Delhi restaurants with eligible vegetarian dishes without using the saved budget', () => {
+    const delhiRestaurant = { ...restaurant, cityName: 'Delhi' };
+    const constrainedProfile = { ...profile, defaultBudgetPaise: 1_000 };
+
+    const defaultBudgetResults = searchRestaurantsForProfile({
+      profile: constrainedProfile,
+      restaurants: [delhiRestaurant],
+      destination,
+      filters: { city: 'Delhi', query: 'vegetarian restaurants' },
+    });
+    const noBudgetResults = searchRestaurantsForProfile({
+      profile: constrainedProfile,
+      restaurants: [delhiRestaurant],
+      destination,
+      filters: { city: 'Delhi', query: 'vegetarian restaurants', ignoreBudget: true },
+    });
+
+    expect(defaultBudgetResults).toEqual([]);
+    expect(noBudgetResults).toHaveLength(1);
+    expect(noBudgetResults[0]?.restaurant.cityName).toBe('Delhi');
+    expect(noBudgetResults[0]?.restaurant.matchingDishCount).toBe(
+      delhiRestaurant.dishes.filter((item) => item.vegType === 'VEG').length,
+    );
+    expect('isVegetarian' in delhiRestaurant).toBe(false);
+  });
+
   it('filters city, open status, rating, cuisine, query, dish eligibility, and sorts by rating', () => {
     const results = searchRestaurantsForProfile({
       profile,
@@ -377,7 +436,7 @@ describe('catalogue restaurant search', () => {
     ).toEqual(['R002']);
   });
 
-  it('does not allow a request budget to relax the profile budget', () => {
+  it('allows an explicit search budget to differ from the saved profile budget', () => {
     const expensiveRestaurant: CatalogueRestaurant = {
       ...otherRestaurant,
       dishes: [
@@ -403,7 +462,7 @@ describe('catalogue restaurant search', () => {
       destination,
       filters: { maxBudgetRupees: 900 },
     });
-    expect(withLargerRequest).toEqual([]);
+    expect(withLargerRequest).toHaveLength(1);
 
     const withProfileEnough = searchRestaurantsForProfile({
       profile: { ...profile, defaultBudgetPaise: 50000 },
@@ -414,17 +473,15 @@ describe('catalogue restaurant search', () => {
     expect(withProfileEnough[0]?.restaurant.minimumDishPricePaise).toBe(45000);
   });
 
-  it('rejects mismatched city and invalid search filters', () => {
-    expectDomainError(
-      () =>
-        searchRestaurantsForProfile({
-          profile,
-          restaurants: [restaurant],
-          destination,
-          filters: { city: 'Mumbai' },
-        }),
-      'CITY_MISMATCH',
-    );
+  it('searches a requested catalogue city independently of the saved profile city', () => {
+    const mumbaiRestaurant = { ...otherRestaurant, cityName: 'Mumbai' };
+    const result = searchRestaurantsForProfile({
+      profile,
+      restaurants: [restaurant, mumbaiRestaurant],
+      destination,
+      filters: { city: 'Mumbai' },
+    });
+    expect(result.map((item) => item.restaurant.cityName)).toEqual(['Mumbai']);
     expect(() =>
       searchRestaurantsForProfile({
         profile,

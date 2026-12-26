@@ -84,7 +84,7 @@ export class PostgresCartRepository implements CartRepository {
 
       const restaurantRow = await tx.restaurant.findUnique({
         where: { id: restaurantId },
-        select: { id: true, isOpen: true, lat: true, lng: true },
+        select: { id: true, cityName: true, isOpen: true, lat: true, lng: true },
       });
       if (restaurantRow === null) {
         throw new DomainError('NOT_FOUND', 'Restaurant was not found.', { restaurantId });
@@ -115,12 +115,14 @@ export class PostgresCartRepository implements CartRepository {
         cart: cartState,
         input,
         profile: {
+          deliveryCityName: context.destinationCityName,
           diet: context.profile.diet,
           allergens: context.profile.allergens,
           defaultBudgetPaise: context.profile.defaultBudgetPaise,
         },
         restaurant: {
           id: restaurantRow.id,
+          cityName: restaurantRow.cityName,
           isOpen: restaurantRow.isOpen,
           lat: Number(restaurantRow.lat),
           lng: Number(restaurantRow.lng),

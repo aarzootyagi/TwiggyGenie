@@ -6,7 +6,7 @@ import type {
 } from './allergens.js';
 import { computeEtaMinutes, computeTravelMinutes, type Coordinates } from './eta.js';
 import { DomainError } from './domain-error.js';
-import { assertCityMatch, assertRestaurantOpen, isDishAllowedForProfile } from './policies.js';
+import { assertRestaurantOpen, isDishAllowedForProfile } from './policies.js';
 import { effectiveBudgetCap } from './pricing.js';
 
 export interface CatalogueDish {
@@ -45,6 +45,7 @@ export interface CatalogueProfile {
 export interface MenuFilters {
   query?: string;
   maxDishPriceRupees?: number;
+  ignoreBudget?: boolean;
   maxEtaMinutes?: number;
   minSpiceLevel?: number;
   maxSpiceLevel?: number;
@@ -57,6 +58,7 @@ export interface SearchFilters {
   query?: string;
   cuisine?: string;
   city?: string;
+  ignoreBudget?: boolean;
   minRating?: number;
   maxDishPriceRupees?: number;
   maxBudgetRupees?: number;
@@ -268,7 +270,12 @@ export function filterMenuForProfile(params: {
   assertRestaurantOpen(restaurant);
 
   const travelMinutes = computeTravelMinutes(restaurant, destination);
-  const effectiveBudgetPaise = effectiveBudgetCap(profile.defaultBudgetPaise);
+  const effectiveBudgetPaise =
+    filters.ignoreBudget === true
+      ? Number.MAX_SAFE_INTEGER
+      : filters.maxDishPriceRupees === undefined
+        ? effectiveBudgetCap(profile.defaultBudgetPaise)
+        : filters.maxDishPriceRupees * 100;
 
   const eligible: MenuDishResult[] = [];
   for (const dish of restaurant.dishes) {
@@ -309,7 +316,7 @@ export function searchRestaurantsForProfile(params: {
   const filters = params.filters ?? {};
 
   validateCommonFilters(filters, 20);
-  assertCityMatch(profile.cityName, filters.city);
+  const searchCity = filters.city ?? profile.cityName;
 
   if (filters.maxBudgetRupees !== undefined) {
     assertIntegerInRange(filters.maxBudgetRupees, 'maxBudgetRupees', 1, 10_000_000);
@@ -317,12 +324,18 @@ export function searchRestaurantsForProfile(params: {
 
   const requestedBudgetCap =
     filters.maxBudgetRupees === undefined ? null : filters.maxBudgetRupees * 100;
-  const effectiveBudgetPaise = effectiveBudgetCap(profile.defaultBudgetPaise, requestedBudgetCap);
+  const effectiveBudgetPaise =
+    filters.ignoreBudget === true
+      ? Number.MAX_SAFE_INTEGER
+      : requestedBudgetCap === null
+        ? effectiveBudgetCap(profile.defaultBudgetPaise)
+        : requestedBudgetCap;
   const normalizedCuisine = filters.cuisine?.trim().toLowerCase();
+  const normalizedQuery = normalizeRestaurantSearchQuery(filters.query);
 
   const matches: RestaurantSearchResult[] = [];
   for (const restaurant of restaurants) {
-    if (restaurant.cityName !== profile.cityName || !restaurant.isOpen) {
+    if (restaurant.cityName !== searchCity || !restaurant.isOpen) {
       continue;
     }
     if (filters.minRating !== undefined && restaurant.rating < filters.minRating) {
@@ -335,8 +348,8 @@ export function searchRestaurantsForProfile(params: {
     ) {
       continue;
     }
-    if (filters.query !== undefined && filters.query.trim() !== '') {
-      const needle = filters.query.trim().toLowerCase();
+    if (normalizedQuery !== undefined) {
+      const needle = normalizedQuery;
       if (
         !restaurant.name.toLowerCase().includes(needle) &&
         !restaurant.cuisine.toLowerCase().includes(needle)
@@ -396,6 +409,19 @@ export function searchRestaurantsForProfile(params: {
 
   const limit = filters.limit ?? 20;
   return matches.slice(0, limit);
+}
+
+function normalizeRestaurantSearchQuery(query: string | undefined): string | undefined {
+  if (query === undefined) return undefined;
+  const normalized = query.trim().toLowerCase();
+  if (
+    /^(?:(?:all|only|strictly)\s+)?(?:veg|vegetarian|vegetarian-friendly)(?:\s+(?:restaurants?|places?))?$/.test(
+      normalized,
+    )
+  ) {
+    return undefined;
+  }
+  return normalized || undefined;
 }
 
 export function computeDishEtaForProfile(

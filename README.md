@@ -165,7 +165,7 @@ npm run db:migrate:dev -- --name <migration_name>
 
 ## Dataset
 
-The supplied dataset is kept under `data/source/` and intentionally ignored by Git because the archive has no license file. Phase 2 verified/imported 120 restaurants and 3,000 dishes (25 per restaurant) with 3,133 declared allergen links. The pinned archive SHA-256 is checked before import. See [`docs/DATA_DICTIONARY.md`](docs/DATA_DICTIONARY.md) for provenance, checksums, mappings, and conservative allergen handling.
+The supplied dataset is kept under `data/source/` and intentionally ignored by Git because the archive has no license file. Phase 2 verified/imported 120 restaurants and 3,000 dishes (25 per restaurant) with 3,133 declared allergen links. The pinned archive SHA-256 is checked before import. See [`docs/DATA_DICTIONARY.md`](docs/DATA_DICTIONARY.md) for provenance, checksums, mappings, and conservative allergen handling, and [`docs/DATA_SOURCES_RESEARCH.md`](docs/DATA_SOURCES_RESEARCH.md) for the source/license review. No unlicensed expansion data was imported.
 
 ## External contract status
 

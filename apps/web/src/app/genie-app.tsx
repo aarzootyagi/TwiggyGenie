@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
+import { isRetryOfLastUserMessage } from '@/lib/chat-retry';
 
 type Profile = {
   name: string;
@@ -127,6 +128,7 @@ export default function GenieApp() {
   });
   const feedRef = useRef<HTMLDivElement>(null);
   const activityCounter = useRef(0);
+  const failedMessageRef = useRef<string | null>(null);
   const profileTriggerRef = useRef<HTMLButtonElement>(null);
   const profileDialogRef = useRef<HTMLElement>(null);
 
@@ -274,7 +276,16 @@ export default function GenieApp() {
     setBusy(true);
     setPreview(null);
     setApproved(false);
-    setMessages((current) => [...current, { role: 'user', text }, { role: 'assistant', text: '' }]);
+    const retryingFailedRequest = failedMessageRef.current === text;
+    setMessages((current) => {
+      if (retryingFailedRequest) {
+        const base = current.at(-1)?.role === 'assistant' ? current.slice(0, -1) : current;
+        return [...base, { role: 'assistant', text: '' }];
+      }
+      return isRetryOfLastUserMessage(current, text)
+        ? [...current, { role: 'assistant', text: '' }]
+        : [...current, { role: 'user', text }, { role: 'assistant', text: '' }];
+    });
     const activityId = `${activityCounter.current++}`;
     setTools([]);
     try {
@@ -361,7 +372,9 @@ export default function GenieApp() {
       }
       await refreshCart();
       await refreshOrders();
+      failedMessageRef.current = null;
     } catch (cause) {
+      failedMessageRef.current = text;
       setError(cause instanceof Error ? cause.message : 'Genie could not complete that request.');
       setMessages((current) => (current.at(-1)?.text ? current : current.slice(0, -1)));
     } finally {

@@ -38,6 +38,13 @@ export async function callWithConstraints(
   constraints: ActiveConstraints = {},
 ): Promise<Record<string, unknown>> {
   const args = { ...suppliedArgs };
+  if (name === 'search_restaurants' && constraints.city !== undefined) args.city = constraints.city;
+  if ((name === 'search_restaurants' || name === 'get_menu') && constraints.ignoreBudget === true) {
+    args.ignoreBudget = true;
+    delete args.maxBudgetRupees;
+    delete args.maxDishPriceRupees;
+  }
+  if (name === 'add_to_cart') delete args.ignoreBudget;
   if (name === 'search_restaurants' || name === 'get_menu' || name === 'add_to_cart') {
     if (constraints.maxBudgetRupees !== undefined) {
       const key =
@@ -72,6 +79,7 @@ export async function callWithConstraints(
     const minSpiceLevel = args.minSpiceLevel;
     delete args.minSpiceLevel;
     const search = await call('search_restaurants', {
+      ...(constraints.city === undefined ? {} : { city: constraints.city }),
       ...(typeof args.maxBudgetRupees === 'number'
         ? { maxBudgetRupees: args.maxBudgetRupees }
         : {}),

@@ -33,7 +33,10 @@ const sourceDir = path.join(root, 'data/source/twiggy_genie_v1');
 const intentPath = path.join(sourceDir, 'intents.json');
 const archivePath = path.join(root, 'data/source/twiggy_genie_v1.zip');
 const outputDir = path.join(root, 'docs/reports');
-const defaultOutputPath = path.join(outputDir, 'evaluation-2026-12-25.json');
+const defaultOutputPath = path.join(
+  outputDir,
+  `evaluation-${new Date().toISOString().slice(0, 10)}.json`,
+);
 const evalSecret = randomBytes(32).toString('base64url');
 const authSecret = randomBytes(32).toString('base64url');
 const webOrigin = 'http://127.0.0.1:3000';

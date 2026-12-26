@@ -53,4 +53,50 @@ describe('MCP constraint adapter', () => {
       minSpiceLevel: 3,
     });
   });
+
+  it('uses an explicitly changed temporary budget instead of the previous conversation budget', async () => {
+    const call = vi.fn(async (_name: ToolName, args: Record<string, unknown>) => args);
+
+    await callWithConstraints(
+      call,
+      'search_restaurants',
+      { maxBudgetRupees: 700 },
+      { maxBudgetRupees: 700 },
+    );
+
+    expect(call).toHaveBeenCalledWith('search_restaurants', { maxBudgetRupees: 700 });
+  });
+
+  it('does not reapply a cleared temporary budget when a broad search omits the filter', async () => {
+    const call = vi.fn(async (_name: ToolName, args: Record<string, unknown>) => args);
+
+    await callWithConstraints(call, 'search_restaurants', {}, {});
+
+    expect(call).toHaveBeenCalledWith('search_restaurants', {});
+  });
+
+  it('retains a temporary city across follow-up searches without changing profile data', async () => {
+    const call = vi.fn(async (_name: ToolName, args: Record<string, unknown>) => args);
+
+    await callWithConstraints(call, 'search_restaurants', { cuisine: 'Seafood' }, { city: 'Pune' });
+
+    expect(call).toHaveBeenCalledWith('search_restaurants', {
+      cuisine: 'Seafood',
+      city: 'Pune',
+    });
+  });
+
+  it('preserves an explicit no-budget discovery request across search and menu calls', async () => {
+    const call = vi.fn(async (_name: ToolName, args: Record<string, unknown>) => args);
+    const constraints = { ignoreBudget: true };
+
+    await callWithConstraints(call, 'search_restaurants', {}, constraints);
+    await callWithConstraints(call, 'get_menu', { restaurantId: 'R001' }, constraints);
+
+    expect(call).toHaveBeenNthCalledWith(1, 'search_restaurants', { ignoreBudget: true });
+    expect(call).toHaveBeenNthCalledWith(2, 'get_menu', {
+      restaurantId: 'R001',
+      ignoreBudget: true,
+    });
+  });
 });

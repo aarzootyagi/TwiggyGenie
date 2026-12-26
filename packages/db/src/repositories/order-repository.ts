@@ -247,7 +247,7 @@ async function evaluateCurrentCart(
 
   const evaluation = evaluateCart({
     cart: buildCartStateFromRow(cartRow),
-    profile: context.profile,
+    profile: { ...context.profile, deliveryCityName: context.destinationCityName },
     restaurant,
     dishesById,
     destination: context.destination,
