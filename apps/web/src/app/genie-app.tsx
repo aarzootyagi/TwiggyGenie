@@ -3,6 +3,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { isRetryOfLastUserMessage } from '@/lib/chat-retry';
+import {
+  menuCardFromResult,
+  mergeMenuCard,
+  type CardGroup,
+  type CardRestaurant,
+} from '@/lib/catalogue-cards';
 
 type Profile = {
   name: string;
@@ -27,32 +33,6 @@ type Cart = {
   etaMinutes?: number;
   budgetCapPaise?: number;
 };
-type Dish = {
-  id: string;
-  name: string;
-  pricePaise: number;
-  etaMinutes: number;
-  spiceLevel: number;
-  vegType: string;
-  jainFriendly: boolean;
-  allergens: string[];
-  allergenDataStatus: 'KNOWN' | 'UNKNOWN';
-  rating: number;
-  prepMinutes: number;
-};
-type Restaurant = {
-  id: string;
-  name: string;
-  cuisine: string;
-  cityName: string;
-  rating: number;
-  isOpen: boolean;
-};
-type CardGroup = {
-  restaurant: Restaurant;
-  dishes: Dish[];
-  limits?: { maxBudgetRupees?: number; maxEtaMinutes?: number; minSpiceLevel?: number };
-};
 type Preview = {
   previewId: string;
   totalPaise: number;
@@ -61,7 +41,7 @@ type Preview = {
   requiresHighValueApproval: boolean;
   highValueApprovedAt?: string | null;
   snapshot?: {
-    restaurant?: Restaurant;
+    restaurant?: CardRestaurant;
     items?: Array<{ name: string; quantity: number; lineTotalPaise: number }>;
   };
 };
@@ -405,6 +385,42 @@ export default function GenieApp() {
       setCart(next as unknown as Cart);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Cart update failed.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function openMenu(restaurantId: string, limits?: CardGroup['limits']) {
+    setBusy(true);
+    setError('');
+    try {
+      const result = await requestJson('/api/genie/action', {
+        method: 'POST',
+        body: JSON.stringify({
+          tool: 'get_menu',
+          arguments: {
+            restaurantId,
+            limit: 50,
+            ...(limits?.maxBudgetRupees !== undefined
+              ? { maxDishPriceRupees: limits.maxBudgetRupees }
+              : {}),
+            ...(limits?.maxEtaMinutes !== undefined ? { maxEtaMinutes: limits.maxEtaMinutes } : {}),
+            ...(limits?.minSpiceLevel !== undefined ? { minSpiceLevel: limits.minSpiceLevel } : {}),
+            ...(limits?.ignoreBudget === true ? { ignoreBudget: true } : {}),
+          },
+        }),
+      });
+      const menuCard = menuCardFromResult(result, limits);
+      if (!menuCard) throw new Error('The restaurant menu could not be displayed.');
+      setMessages((current) =>
+        current.map((item) =>
+          item.cards?.some((card) => card.restaurant.id === restaurantId)
+            ? { ...item, cards: mergeMenuCard(item.cards, menuCard) }
+            : item,
+        ),
+      );
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not load this restaurant menu.');
     } finally {
       setBusy(false);
     }
@@ -791,7 +807,28 @@ export default function GenieApp() {
                           </div>
                           <span className="rating">★ {group.restaurant.rating?.toFixed(1)}</span>
                         </div>
-                        {group.dishes.slice(0, 4).map((dish) => (
+                        {!group.menuLoaded && (
+                          <div className="restaurant-card-action">
+                            <span>
+                              {group.restaurant.matchingDishCount === undefined
+                                ? 'Eligible menu items available'
+                                : `${group.restaurant.matchingDishCount} eligible menu items`}
+                              {group.restaurant.etaMinutes === undefined
+                                ? ''
+                                : ` · ${group.restaurant.etaMinutes} min estimated`}
+                            </span>
+                            <button
+                              disabled={busy || !group.restaurant.isOpen}
+                              onClick={() => void openMenu(group.restaurant.id, group.limits)}
+                            >
+                              {group.restaurant.isOpen ? 'View menu' : 'Closed'}
+                            </button>
+                          </div>
+                        )}
+                        {group.menuLoaded && group.dishes.length === 0 && (
+                          <p className="empty-menu">No eligible dishes are currently available.</p>
+                        )}
+                        {group.dishes.slice(0, 50).map((dish) => (
                           <div className="dish-row" key={dish.id}>
                             <div className="dish-icon">{dish.vegType === 'veg' ? '◉' : '◌'}</div>
                             <div className="dish-copy">
@@ -812,7 +849,14 @@ export default function GenieApp() {
                               <b>{money(dish.pricePaise)}</b>
                               <button
                                 disabled={busy || !group.restaurant.isOpen}
-                                onClick={() => void cartAction(dish.id, 1, group.limits)}
+                                onClick={() =>
+                                  void cartAction(
+                                    dish.id,
+                                    (cart?.items.find((item) => item.dishId === dish.id)
+                                      ?.quantity ?? 0) + 1,
+                                    group.limits,
+                                  )
+                                }
                               >
                                 {group.restaurant.isOpen ? 'Add +' : 'Closed'}
                               </button>

@@ -155,6 +155,50 @@ afterAll(async () => {
 });
 
 describe('deterministic agent over real API, authenticated MCP, and PostgreSQL', () => {
+  it('supports search → restaurant menu → add dish → view updated cart with structured MCP data', async () => {
+    await withMcp(token, async (callTool) => {
+      const search = await callTool('search_restaurants', {
+        city: 'Bengaluru',
+        ignoreBudget: true,
+        limit: 20,
+      });
+      const matches = Array.isArray(search.restaurants) ? search.restaurants : [];
+      expect(matches.length).toBeGreaterThan(0);
+      const match = matches[0] as {
+        restaurant: { id: string; name: string; matchingDishCount: number };
+      };
+      expect(match.restaurant).toMatchObject({ id: expect.any(String), name: expect.any(String) });
+      expect(match.restaurant.matchingDishCount).toBeGreaterThan(0);
+
+      const menu = await callTool('get_menu', {
+        restaurantId: match.restaurant.id,
+        ignoreBudget: true,
+        limit: 50,
+      });
+      expect(menu.restaurant).toMatchObject({ id: match.restaurant.id });
+      const dishes = Array.isArray(menu.dishes) ? menu.dishes : [];
+      expect(dishes.length).toBeGreaterThan(0);
+      const dish = dishes[0] as {
+        id: string;
+        name: string;
+        pricePaise: number;
+        vegType: string;
+      };
+      expect(dish).toMatchObject({
+        id: expect.any(String),
+        name: expect.any(String),
+        pricePaise: expect.any(Number),
+        vegType: expect.any(String),
+      });
+
+      await callTool('add_to_cart', { dishId: dish.id, quantity: 1 });
+      const cart = await callTool('view_cart', {});
+      expect(cart.items).toHaveLength(1);
+      expect(cart.items[0]).toMatchObject({ dishId: dish.id, quantity: 1 });
+      expect((cart.items[0] as { unitPricePaise: number }).unitPricePaise).toBe(dish.pricePaise);
+    });
+  });
+
   it('asks for clarification, then preserves the conversation and searches through MCP', async () => {
     const clarify = await turnArgs(
       token,

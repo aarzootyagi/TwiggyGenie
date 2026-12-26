@@ -22,6 +22,7 @@ export async function POST(request: Request) {
   }
   const tool = body.tool;
   const allowed: ToolName[] = [
+    'get_menu',
     'add_to_cart',
     'view_cart',
     'preview_order',

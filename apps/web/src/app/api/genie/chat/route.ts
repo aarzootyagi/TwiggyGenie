@@ -7,6 +7,13 @@ import {
   type ConversationState,
 } from '@/lib/conversation-state';
 import { isRetryOfLastUserMessage } from '@/lib/chat-retry';
+import {
+  menuCardFromResult,
+  mergeMenuCard,
+  mergeRestaurantCards,
+  restaurantCardsFromSearch,
+  type CardGroup,
+} from '@/lib/catalogue-cards';
 import { callWithConstraints, withMcp, type ToolName } from '@/lib/mcp';
 import { extractSearchDirectives, isProfilePreferenceOnlyRequest } from '@/lib/search-directives';
 
@@ -209,7 +216,7 @@ export async function POST(request: Request) {
         const model = await createConfiguredModelAdapter();
         let cart: unknown;
         let preview: unknown;
-        const options: Array<{ restaurant: unknown; dishes: unknown[] }> = [];
+        let options: CardGroup[] = [];
         const historyMessages = retryingUnansweredMessage
           ? storedMessages.slice(0, -1)
           : storedMessages;
@@ -284,11 +291,15 @@ export async function POST(request: Request) {
                 if (name === 'view_cart' || name === 'add_to_cart') {
                   cart = cartForClient(toolResult);
                 }
+                if (name === 'search_restaurants') {
+                  options = mergeRestaurantCards(
+                    options,
+                    restaurantCardsFromSearch(toolResult, activeConstraints),
+                  );
+                }
                 if (name === 'get_menu') {
-                  options.push({
-                    restaurant: toolResult.restaurant,
-                    dishes: Array.isArray(toolResult.dishes) ? toolResult.dishes : [],
-                  });
+                  const menuCard = menuCardFromResult(toolResult, activeConstraints);
+                  if (menuCard) options = mergeMenuCard(options, menuCard);
                 }
                 if (name === 'preview_order') {
                   const confirmationId = toolResult.confirmationId;
