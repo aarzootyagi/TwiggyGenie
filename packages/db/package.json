@@ -20,7 +20,8 @@
     "migrate:test": "node scripts/with-test-database.mjs migrate deploy",
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "import:dataset": "npm run build && node dist/import/cli.js"
+    "import:dataset": "npm run build && node dist/import/cli.js",
+    "seed:demo": "npm run build && node dist/demo-catalogue-cli.js"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.1",

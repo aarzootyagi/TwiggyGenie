@@ -34,7 +34,8 @@
     "db:migrate": "npm run migrate:deploy -w @twiggy/db",
     "db:migrate:dev": "npm run migrate:dev -w @twiggy/db",
     "db:migrate:test": "npm run migrate:test -w @twiggy/db",
-    "db:import": "npm run build:packages && npm run import:dataset -w @twiggy/db"
+    "db:import": "npm run build:packages && npm run import:dataset -w @twiggy/db",
+    "db:seed:demo": "npm run build -w @twiggy/db && node packages/db/dist/demo-catalogue-cli.js"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
