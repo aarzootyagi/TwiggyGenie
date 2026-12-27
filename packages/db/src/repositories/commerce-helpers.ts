@@ -138,29 +138,30 @@ export async function buildCartSnapshot(
   context: UserCommerceContext,
   cart: CartRowWithItems,
 ): Promise<CartSnapshot> {
-  const restaurant = await client.restaurant.findUnique({
-    where: { id: cart.restaurantId },
-    select: {
-      id: true,
-      name: true,
-      cityName: true,
-      cuisine: true,
-      isOpen: true,
-      lat: true,
-      lng: true,
-    },
-  });
+  const [restaurant, dishMap] = await Promise.all([
+    client.restaurant.findUnique({
+      where: { id: cart.restaurantId },
+      select: {
+        id: true,
+        name: true,
+        cityName: true,
+        cuisine: true,
+        isOpen: true,
+        lat: true,
+        lng: true,
+      },
+    }),
+    loadDishMap(
+      client,
+      cart.items.map((item) => item.dishId),
+    ),
+  ]);
 
   if (restaurant === null) {
     throw new DomainError('NOT_FOUND', 'Cart restaurant was not found.', {
       restaurantId: cart.restaurantId,
     });
   }
-
-  const dishMap = await loadDishMap(
-    client,
-    cart.items.map((item) => item.dishId),
-  );
 
   const items = cart.items.map((item) => {
     const dish = dishMap.get(item.dishId);

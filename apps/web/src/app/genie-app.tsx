@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { isRetryOfLastUserMessage } from '@/lib/chat-retry';
 import {
+  catalogueDisplayName,
   menuCardFromResult,
   mergeMenuCard,
   type CardGroup,
@@ -358,8 +359,7 @@ export default function GenieApp() {
             throw new Error(event.message);
         }
       }
-      await refreshCart();
-      await refreshOrders();
+      await Promise.all([refreshCart(), refreshOrders()]);
       failedMessageRef.current = null;
     } catch (cause) {
       failedMessageRef.current = text;
@@ -458,8 +458,7 @@ export default function GenieApp() {
             text: 'Your order was placed successfully. The live status timeline is updated in the order panel.',
           },
         ]);
-        await refreshOrders();
-        await refreshCart();
+        await Promise.all([refreshOrders(), refreshCart()]);
       }
       void result;
     } catch (cause) {
@@ -834,10 +833,10 @@ export default function GenieApp() {
                       <div className="restaurant-card" key={group.restaurant.id}>
                         <div className="restaurant-heading">
                           <div className="restaurant-monogram">
-                            {group.restaurant.name.slice(0, 1)}
+                            {catalogueDisplayName(group.restaurant.name).slice(0, 1)}
                           </div>
                           <div>
-                            <b>{group.restaurant.name}</b>
+                            <b>{catalogueDisplayName(group.restaurant.name)}</b>
                             <span>
                               {group.restaurant.cuisine} · {group.restaurant.cityName}
                             </span>
@@ -957,7 +956,7 @@ export default function GenieApp() {
                 </p>
                 {preview.snapshot?.restaurant && (
                   <div className="preview-restaurant">
-                    <b>{preview.snapshot.restaurant.name}</b>
+                    <b>{catalogueDisplayName(preview.snapshot.restaurant.name)}</b>
                     <span>
                       {preview.snapshot.restaurant.cuisine} · {preview.snapshot.restaurant.cityName}
                     </span>
@@ -966,7 +965,7 @@ export default function GenieApp() {
                 {preview.snapshot?.items?.map((item, index) => (
                   <div className="preview-item" key={`${item.name}-${index}`}>
                     <span>
-                      {item.quantity} × {item.name}
+                      {item.quantity} × {catalogueDisplayName(item.name)}
                     </span>
                     <b>{money(item.lineTotalPaise)}</b>
                   </div>
@@ -1067,13 +1066,13 @@ export default function GenieApp() {
                 {cart.items.map((item) => (
                   <div className="cart-line" key={item.dishId}>
                     <div className="cart-line-copy">
-                      <b>{item.dishName}</b>
+                      <b>{catalogueDisplayName(item.dishName)}</b>
                       <span>{money(item.unitPricePaise)} each</span>
                     </div>
                     <div className="quantity-control">
                       <button
                         disabled={busy}
-                        aria-label={`Remove one ${item.dishName}`}
+                        aria-label={`Remove one ${catalogueDisplayName(item.dishName)}`}
                         onClick={() => void cartAction(item.dishId, Math.max(0, item.quantity - 1))}
                       >
                         −
@@ -1081,7 +1080,7 @@ export default function GenieApp() {
                       <span>{item.quantity}</span>
                       <button
                         disabled={busy}
-                        aria-label={`Add one ${item.dishName}`}
+                        aria-label={`Add one ${catalogueDisplayName(item.dishName)}`}
                         onClick={() =>
                           void cartAction(item.dishId, Math.min(20, item.quantity + 1))
                         }

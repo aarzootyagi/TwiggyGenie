@@ -28,12 +28,14 @@ export class PostgresCartRepository implements CartRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
   async getActiveCart(userId: string): Promise<CartSnapshot> {
-    const context = await loadUserCommerceContext(this.prisma, userId);
+    const [context, cart] = await Promise.all([
+      loadUserCommerceContext(this.prisma, userId),
+      findActiveCartRow(this.prisma, userId),
+    ]);
     if (context === null) {
       throw new DomainError('NOT_FOUND', 'User profile was not found.', { userId });
     }
 
-    const cart = await findActiveCartRow(this.prisma, userId);
     if (cart === null) {
       return emptyCartSnapshot(userId, context);
     }

@@ -245,13 +245,16 @@ function registerTools(
         if (context === null) throw new DomainError('NOT_FOUND', 'User profile was not found.');
         const profile = toCatalogueProfile(context);
         const searchCity = input.city ?? profile.cityName;
-        const city = await catalogue.getCity(searchCity);
-        if (city === null) throw new DomainError('NOT_FOUND', 'Catalogue city was not found.');
         const deliveryCityMatchesSearch = searchCity === context.destinationCityName;
-        const destination = deliveryCityMatchesSearch
-          ? context.destination
-          : { lat: city.centroidLat, lng: city.centroidLng };
-        const restaurants = await catalogue.listRestaurantsForCity(searchCity);
+        const [city, restaurants] = await Promise.all([
+          deliveryCityMatchesSearch ? Promise.resolve(null) : catalogue.getCity(searchCity),
+          catalogue.listRestaurantsForCity(searchCity),
+        ]);
+        let destination = context.destination;
+        if (!deliveryCityMatchesSearch) {
+          if (city === null) throw new DomainError('NOT_FOUND', 'Catalogue city was not found.');
+          destination = { lat: city.centroidLat, lng: city.centroidLng };
+        }
         const results = searchRestaurantsForProfile({
           profile: { ...profile, cityName: searchCity },
           restaurants,
@@ -288,17 +291,20 @@ function registerTools(
     async (args) => {
       try {
         const input = inputObject(getMenuInputSchema, args);
-        const context = await users.getContext(userId);
+        const [context, restaurant] = await Promise.all([
+          users.getContext(userId),
+          catalogue.getRestaurant(input.restaurantId),
+        ]);
         if (context === null) throw new DomainError('NOT_FOUND', 'User profile was not found.');
         const profile = toCatalogueProfile(context);
-        const restaurant = await catalogue.getRestaurant(input.restaurantId);
         if (restaurant === null) throw new DomainError('NOT_FOUND', 'Restaurant was not found.');
         const deliveryCityMatchesSearch = restaurant.cityName === context.destinationCityName;
-        const city = await catalogue.getCity(restaurant.cityName);
-        if (city === null) throw new DomainError('NOT_FOUND', 'Catalogue city was not found.');
-        const destination = deliveryCityMatchesSearch
-          ? context.destination
-          : { lat: city.centroidLat, lng: city.centroidLng };
+        let destination = context.destination;
+        if (!deliveryCityMatchesSearch) {
+          const city = await catalogue.getCity(restaurant.cityName);
+          if (city === null) throw new DomainError('NOT_FOUND', 'Catalogue city was not found.');
+          destination = { lat: city.centroidLat, lng: city.centroidLng };
+        }
         const filters = Object.fromEntries(
           Object.entries(input).filter(([key]) => key !== 'restaurantId'),
         );

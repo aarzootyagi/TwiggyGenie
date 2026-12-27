@@ -37,6 +37,10 @@ export interface CardGroup {
   menuLoaded: boolean;
 }
 
+export function catalogueDisplayName(name: string): string {
+  return name.replace(/^Demo\s+/i, '');
+}
+
 function record(value: unknown): Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
     ? (value as Record<string, unknown>)
@@ -57,7 +61,7 @@ function restaurantFrom(value: unknown): CardRestaurant | undefined {
   }
   return {
     id: source.id,
-    name: source.name,
+    name: catalogueDisplayName(source.name),
     cuisine: source.cuisine,
     cityName: source.cityName,
     rating: source.rating,
@@ -90,7 +94,7 @@ function dishesFrom(value: unknown): CardDish[] {
     return [
       {
         id: dish.id,
-        name: dish.name,
+        name: catalogueDisplayName(dish.name),
         pricePaise: dish.pricePaise,
         etaMinutes: dish.etaMinutes,
         spiceLevel: dish.spiceLevel,
