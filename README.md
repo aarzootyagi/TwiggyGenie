@@ -109,7 +109,7 @@ Copy `.env.example` to `.env` and adjust as needed. Secrets are never committed.
 | `AUTH_SECRET`           | Required API configuration secret; opaque session/token values are hashed at rest | At least 32 characters; generate locally |
 | `EVAL_MODE`             | Enables evaluation-only routes when true                                          | `false`                                  |
 | `EVAL_SECRET`           | Required when `EVAL_MODE=true`                                                    | At least 32 characters; evaluation only  |
-| `WEB_ORIGIN`            | Allowed browser origin for API CORS and future origin checks                      | `http://localhost:3000`                  |
+| `WEB_ORIGIN`            | Exact allowed browser origin for Web BFF and API checks                           | `http://localhost:3000`                  |
 | `API_URL`               | Server-side API base URL for the web app                                          | `http://localhost:4000`                  |
 | `MCP_URL`               | MCP endpoint URL                                                                  | `http://localhost:4001/mcp`              |
 | `NEXT_PUBLIC_APP_NAME`  | Web app display name                                                              | `Twiggy Genie`                           |

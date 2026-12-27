@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { EnvValidationError, loadApiEnv, loadMcpEnv, loadWebEnv } from './env.js';
+import {
+  EnvValidationError,
+  PRODUCTION_WEB_ORIGIN,
+  loadApiEnv,
+  loadMcpEnv,
+  loadWebEnv,
+} from './env.js';
 
 const base = {
   DATABASE_URL: 'postgresql://twiggy:twiggy_local_dev@localhost:5432/twiggy_genie?schema=public',
@@ -19,6 +25,27 @@ describe('environment validation', () => {
       MCP_URL: 'http://localhost:4001/mcp',
       EVAL_MODE: false,
     });
+  });
+
+  it('uses and canonicalizes the exact deployed web origin in production', () => {
+    const apiEnv = loadApiEnv({ ...base, NODE_ENV: 'production' });
+    const mcpEnv = loadMcpEnv({ ...base, NODE_ENV: 'production' });
+    const webEnv = loadWebEnv({ NODE_ENV: 'production' });
+    const configuredWebEnv = loadWebEnv({
+      NODE_ENV: 'production',
+      WEB_ORIGIN: `${PRODUCTION_WEB_ORIGIN}/`,
+    });
+
+    expect(apiEnv.WEB_ORIGIN).toBe(PRODUCTION_WEB_ORIGIN);
+    expect(mcpEnv.WEB_ORIGIN).toBe(PRODUCTION_WEB_ORIGIN);
+    expect(webEnv.WEB_ORIGIN).toBe(PRODUCTION_WEB_ORIGIN);
+    expect(configuredWebEnv.WEB_ORIGIN).toBe(PRODUCTION_WEB_ORIGIN);
+  });
+
+  it('rejects WEB_ORIGIN values that are URLs rather than origins', () => {
+    expect(() =>
+      loadWebEnv({ NODE_ENV: 'production', WEB_ORIGIN: `${PRODUCTION_WEB_ORIGIN}/login` }),
+    ).toThrow(/origin without a path/);
   });
 
   it('coerces API_PORT and EVAL_MODE from strings', () => {

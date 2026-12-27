@@ -226,6 +226,37 @@ button:disabled {
   outline: none;
   font-size: 13px;
 }
+.password-input-wrap {
+  position: relative;
+}
+.auth-form .password-input-wrap input {
+  padding-right: 46px;
+}
+.password-visibility-toggle {
+  position: absolute;
+  top: 3px;
+  right: 4px;
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
+  color: #738078;
+  background: transparent;
+}
+.password-visibility-toggle:hover {
+  color: #28785a;
+  background: #f1f6f1;
+}
+.password-visibility-toggle:focus-visible {
+  outline: 2px solid #28785a;
+  outline-offset: 1px;
+}
+.password-visibility-toggle svg {
+  width: 18px;
+  height: 18px;
+}
 .auth-form input:focus,
 .auth-form select:focus,
 .composer textarea:focus {

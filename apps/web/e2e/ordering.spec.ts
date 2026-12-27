@@ -27,6 +27,24 @@ async function sendMessage(page: Page, message: string) {
   await expect(page.getByLabel('Message Genie')).toBeEnabled();
 }
 
+test('password visibility toggles accessibly on sign-up and sign-in', async ({ page }) => {
+  await page.goto('/');
+  const passwordInput = page.getByRole('textbox', { name: 'Password' });
+  await expect(passwordInput).toHaveAttribute('type', 'password');
+
+  await page.getByRole('button', { name: 'Show password' }).click();
+  await expect(passwordInput).toHaveAttribute('type', 'text');
+  await page.getByRole('button', { name: 'Hide password' }).click();
+  await expect(passwordInput).toHaveAttribute('type', 'password');
+
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(passwordInput).toHaveAttribute('type', 'password');
+  await page.getByRole('button', { name: 'Show password' }).click();
+  await expect(passwordInput).toHaveAttribute('type', 'text');
+  await page.getByRole('button', { name: 'Hide password' }).click();
+  await expect(passwordInput).toHaveAttribute('type', 'password');
+});
+
 test('signs up, searches, browses menu, edits and swaps the cart, previews, places, tracks and cancels', async ({
   page,
 }) => {

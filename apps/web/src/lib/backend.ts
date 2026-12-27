@@ -1,5 +1,8 @@
-const apiBaseUrl = process.env.API_URL ?? 'http://localhost:4000';
-const webOrigin = process.env.WEB_ORIGIN ?? 'http://localhost:3000';
+import { loadWebEnv } from '@twiggy/config';
+
+const webEnv = loadWebEnv();
+const apiBaseUrl = webEnv.API_URL;
+const webOrigin = webEnv.WEB_ORIGIN;
 
 export function trustedBrowserOrigin(request: Request): boolean {
   return request.headers.get('origin') === webOrigin;

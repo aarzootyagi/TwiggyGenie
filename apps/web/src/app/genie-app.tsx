@@ -85,6 +85,7 @@ async function requestJson(path: string, init?: RequestInit) {
 export default function GenieApp() {
   const [account, setAccount] = useState<Account | null>(null);
   const [authMode, setAuthMode] = useState<'login' | 'signup'>('signup');
+  const [passwordVisible, setPasswordVisible] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -548,14 +549,20 @@ export default function GenieApp() {
             <button
               type="button"
               className={authMode === 'signup' ? 'selected' : ''}
-              onClick={() => setAuthMode('signup')}
+              onClick={() => {
+                setAuthMode('signup');
+                setPasswordVisible(false);
+              }}
             >
               Create account
             </button>
             <button
               type="button"
               className={authMode === 'login' ? 'selected' : ''}
-              onClick={() => setAuthMode('login')}
+              onClick={() => {
+                setAuthMode('login');
+                setPasswordVisible(false);
+              }}
             >
               Sign in
             </button>
@@ -571,16 +578,39 @@ export default function GenieApp() {
               Email
               <input name="email" type="email" required autoComplete="email" />
             </label>
-            <label>
-              Password
+            <label htmlFor="auth-password">Password</label>
+            <div className="password-input-wrap">
               <input
+                id="auth-password"
                 name="password"
-                type="password"
+                type={passwordVisible ? 'text' : 'password'}
                 required
                 minLength={authMode === 'signup' ? 12 : 1}
                 autoComplete={authMode === 'signup' ? 'new-password' : 'current-password'}
               />
-            </label>
+              <button
+                className="password-visibility-toggle"
+                type="button"
+                aria-label={passwordVisible ? 'Hide password' : 'Show password'}
+                aria-pressed={passwordVisible}
+                onClick={() => setPasswordVisible((visible) => !visible)}
+              >
+                <svg
+                  aria-hidden="true"
+                  focusable="false"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z" />
+                  <circle cx="12" cy="12" r="2.5" />
+                  {!passwordVisible && <path d="m4 4 16 16" />}
+                </svg>
+              </button>
+            </div>
             {authMode === 'signup' && (
               <>
                 <div className="form-row">

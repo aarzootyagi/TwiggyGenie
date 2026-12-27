@@ -23,6 +23,22 @@ const logLevelSchema = z
 const booleanFromStringSchema = z.enum(['true', 'false']).transform((value) => value === 'true');
 
 const httpUrlSchema = z.string().url();
+const httpOriginSchema = z
+  .string()
+  .refine((value) => {
+    try {
+      const url = new URL(value);
+      return (
+        ['http:', 'https:'].includes(url.protocol) &&
+        url.pathname === '/' &&
+        url.search.length === 0 &&
+        url.hash.length === 0
+      );
+    } catch {
+      return false;
+    }
+  }, 'Must be an HTTP(S) origin without a path, query, or fragment')
+  .transform((value) => new URL(value).origin);
 
 const postgresUrlSchema = z
   .string()
@@ -41,6 +57,16 @@ const postgresUrlSchema = z
 
 const requiredSecretSchema = z.string().min(32, 'Must be at least 32 characters');
 
+export const PRODUCTION_WEB_ORIGIN = 'https://twiggyweb-production-87cf5b0c.up.railway.app';
+
+function withWebOriginDefault(source: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  if (source.WEB_ORIGIN !== undefined) return source;
+  return {
+    ...source,
+    WEB_ORIGIN: source.NODE_ENV === 'production' ? PRODUCTION_WEB_ORIGIN : 'http://localhost:3000',
+  };
+}
+
 const optionalSecretSchema = z.preprocess(
   (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
   z.string().min(32, 'Must be at least 32 characters').optional(),
@@ -57,7 +83,7 @@ export const apiEnvSchema = baseEnvSchema
     API_HOST: z.string().min(1).default('0.0.0.0'),
     DATABASE_URL: postgresUrlSchema,
     AUTH_SECRET: requiredSecretSchema,
-    WEB_ORIGIN: httpUrlSchema.default('http://localhost:3000'),
+    WEB_ORIGIN: httpOriginSchema.default('http://localhost:3000'),
     MCP_URL: httpUrlSchema.default('http://localhost:4001/mcp'),
     EVAL_MODE: booleanFromStringSchema.default(false),
     EVAL_SECRET: optionalSecretSchema,
@@ -96,7 +122,7 @@ export const mcpEnvSchema = baseEnvSchema.extend({
         .filter(Boolean),
     ),
   DATABASE_URL: postgresUrlSchema,
-  WEB_ORIGIN: httpUrlSchema.default('http://localhost:3000'),
+  WEB_ORIGIN: httpOriginSchema.default('http://localhost:3000'),
 });
 
 export const webEnvSchema = baseEnvSchema
@@ -104,7 +130,7 @@ export const webEnvSchema = baseEnvSchema
     PORT: z.coerce.number().int().min(1).max(65535).default(3000),
     API_URL: httpUrlSchema.default('http://localhost:4000'),
     MCP_URL: httpUrlSchema.default('http://localhost:4001/mcp'),
-    WEB_ORIGIN: httpUrlSchema.default('http://localhost:3000'),
+    WEB_ORIGIN: httpOriginSchema.default('http://localhost:3000'),
     NEXT_PUBLIC_APP_NAME: z.string().min(1).default('Twiggy Genie'),
     TWIGGY_OPENCODE_LOCAL: booleanFromStringSchema.default(false),
     LLM_PROVIDER: z.preprocess(
@@ -146,13 +172,13 @@ export function parseEnv<TSchema extends z.ZodType>(
 }
 
 export function loadApiEnv(source: NodeJS.ProcessEnv = process.env): ApiEnv {
-  return parseEnv(apiEnvSchema, source);
+  return parseEnv(apiEnvSchema, withWebOriginDefault(source));
 }
 
 export function loadMcpEnv(source: NodeJS.ProcessEnv = process.env): McpEnv {
-  return parseEnv(mcpEnvSchema, source);
+  return parseEnv(mcpEnvSchema, withWebOriginDefault(source));
 }
 
 export function loadWebEnv(source: NodeJS.ProcessEnv = process.env): WebEnv {
-  return parseEnv(webEnvSchema, source);
+  return parseEnv(webEnvSchema, withWebOriginDefault(source));
 }
