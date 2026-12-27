@@ -1,6 +1,9 @@
 @import 'tailwindcss';
 
 :root {
+  --text-reading: 14px;
+  --text-secondary: 12px;
+  --text-detail: 11px;
   color-scheme: light;
   font-family:
     Inter,
@@ -193,7 +196,7 @@ button:disabled {
   padding: 10px;
   color: #7d8880;
   background: transparent;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 700;
 }
 .mode-toggle button.selected {
@@ -210,7 +213,7 @@ button:disabled {
   display: grid;
   gap: 7px;
   color: #48574d;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 750;
 }
 .auth-form input,
@@ -224,7 +227,7 @@ button:disabled {
   color: #2e3932;
   background: #fff;
   outline: none;
-  font-size: 13px;
+  font-size: 15px;
 }
 .password-input-wrap {
   position: relative;
@@ -277,7 +280,7 @@ button:disabled {
 .fine-print {
   margin: 16px 0 0;
   color: #9ba49d;
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.6;
   text-align: center;
 }
@@ -537,7 +540,7 @@ button:disabled {
 .chat-heading p {
   margin: 0;
   color: #929b94;
-  font-size: 12px;
+  font-size: var(--text-reading);
 }
 .genie-orb {
   display: grid;
@@ -569,7 +572,7 @@ button:disabled {
   padding: 8px 11px;
   color: #69776d;
   background: #fff;
-  font-size: 10px;
+  font-size: var(--text-secondary);
   transition:
     border-color 0.15s,
     color 0.15s;
@@ -617,12 +620,12 @@ button:disabled {
 }
 .welcome-card b {
   color: #455349;
-  font-size: 12px;
+  font-size: var(--text-reading);
 }
 .welcome-card p {
   margin: 5px 0 0;
   color: #8b958d;
-  font-size: 11px;
+  font-size: var(--text-secondary);
   line-height: 1.6;
 }
 .message-row {
@@ -650,8 +653,8 @@ button:disabled {
   padding: 10px 13px;
   color: #48564c;
   background: #fff;
-  font-size: 11px;
-  line-height: 1.65;
+  font-size: var(--text-reading);
+  line-height: 1.55;
   box-shadow: 0 2px 8px #273a2c08;
 }
 .message-bubble.user {
@@ -694,16 +697,16 @@ button:disabled {
 }
 .restaurant-heading b {
   color: #3a493e;
-  font-size: 11px;
+  font-size: var(--text-reading);
 }
 .restaurant-heading span:not(.rating) {
   color: #8f9991;
-  font-size: 9px;
+  font-size: var(--text-detail);
 }
 .rating {
   margin-left: auto;
   color: #bd8640;
-  font-size: 10px;
+  font-size: var(--text-secondary);
   font-weight: 800;
 }
 .restaurant-card-action {
@@ -713,7 +716,7 @@ button:disabled {
   gap: 12px;
   padding: 10px 11px;
   color: #748076;
-  font-size: 9px;
+  font-size: var(--text-detail);
 }
 .restaurant-card-action button {
   flex: 0 0 auto;
@@ -722,7 +725,7 @@ button:disabled {
   padding: 7px 10px;
   color: #fff;
   background: #347b57;
-  font-size: 9px;
+  font-size: var(--text-detail);
   font-weight: 750;
   cursor: pointer;
 }
@@ -734,7 +737,7 @@ button:disabled {
   margin: 0;
   padding: 12px;
   color: #748076;
-  font-size: 10px;
+  font-size: var(--text-detail);
 }
 .dish-row {
   display: flex;
@@ -766,14 +769,14 @@ button:disabled {
 .dish-copy b {
   overflow: hidden;
   color: #39473e;
-  font-size: 10px;
+  font-size: var(--text-secondary);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .dish-copy span,
 .dish-copy small {
   color: #909990;
-  font-size: 8px;
+  font-size: 10px;
   line-height: 1.4;
 }
 .dish-buy {
@@ -784,7 +787,7 @@ button:disabled {
 }
 .dish-buy b {
   color: #3c4d40;
-  font-size: 10px;
+  font-size: var(--text-secondary);
 }
 .dish-buy button {
   border: 1px solid #cee1d0;
@@ -792,7 +795,7 @@ button:disabled {
   padding: 4px 7px;
   color: #43875d;
   background: #f4faf2;
-  font-size: 9px;
+  font-size: var(--text-detail);
   font-weight: 750;
 }
 .tool-trace {
@@ -810,7 +813,7 @@ button:disabled {
   padding: 5px 8px;
   color: #748177;
   background: #fff;
-  font-size: 8px;
+  font-size: 10px;
 }
 .tool-chip i {
   width: 6px;
@@ -855,7 +858,7 @@ button:disabled {
 }
 .preview-summary span {
   color: #8c978d;
-  font-size: 9px;
+  font-size: var(--text-detail);
 }
 .preview-summary b {
   color: #425446;
@@ -864,7 +867,7 @@ button:disabled {
 .preview-safety {
   margin: 0 0 12px;
   color: #829087;
-  font-size: 9px;
+  font-size: var(--text-detail);
   line-height: 1.5;
 }
 .preview-restaurant {
@@ -873,11 +876,11 @@ button:disabled {
   gap: 10px;
   margin: 3px 0;
   color: #536555;
-  font-size: 10px;
+  font-size: var(--text-detail);
 }
 .preview-restaurant span {
   color: #929b92;
-  font-size: 9px;
+  font-size: 10px;
 }
 .preview-item {
   display: flex;
@@ -886,11 +889,11 @@ button:disabled {
   border-top: 1px solid #eff1eb;
   padding: 7px 1px;
   color: #69766b;
-  font-size: 9px;
+  font-size: var(--text-detail);
 }
 .preview-item b {
   color: #485a4b;
-  font-size: 9px;
+  font-size: var(--text-detail);
 }
 .preview-actions {
   display: flex;
@@ -951,7 +954,7 @@ button:disabled {
   outline: none;
   color: #455249;
   background: transparent;
-  font-size: 12px;
+  font-size: var(--text-reading);
   line-height: 1.5;
 }
 .composer textarea::placeholder {
@@ -1061,13 +1064,13 @@ button:disabled {
 .cart-empty b {
   margin-top: 10px;
   color: #526154;
-  font-size: 11px;
+  font-size: var(--text-reading);
 }
 .cart-empty p {
   max-width: 180px;
   margin: 6px 0 0;
   color: #969f98;
-  font-size: 9px;
+  font-size: var(--text-detail);
   line-height: 1.6;
 }
 .cart-lines {
@@ -1092,13 +1095,13 @@ button:disabled {
   overflow: hidden;
   max-width: 145px;
   color: #48564a;
-  font-size: 10px;
+  font-size: var(--text-secondary);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .cart-line-copy span {
   color: #929b93;
-  font-size: 9px;
+  font-size: var(--text-detail);
 }
 .quantity-control {
   display: flex;
@@ -1128,7 +1131,7 @@ button:disabled {
   justify-content: space-between;
   padding: 6px 1px;
   color: #8b958c;
-  font-size: 10px;
+  font-size: var(--text-detail);
 }
 .cart-total b {
   color: #546257;
@@ -1153,7 +1156,7 @@ button:disabled {
   gap: 8px;
   margin: 8px 0 13px;
   color: #718377;
-  font-size: 9px;
+  font-size: var(--text-detail);
 }
 .preview-button {
   min-height: 39px;

@@ -1,5 +1,6 @@
 import { apiRequest, jsonOrError, trustedBrowserOrigin } from '@/lib/backend';
 import { createConfiguredModelAdapter, runAgentTurn, safeModelToolResult } from '@/lib/agent';
+import { restaurantResultsIntroduction } from '@/lib/restaurant-results';
 import {
   openConversationState,
   sealConversationState,
@@ -217,6 +218,7 @@ export async function POST(request: Request) {
         let cart: unknown;
         let preview: unknown;
         let options: CardGroup[] = [];
+        let hasStructuredRestaurantCards = false;
         const historyMessages = retryingUnansweredMessage
           ? storedMessages.slice(0, -1)
           : storedMessages;
@@ -239,7 +241,9 @@ export async function POST(request: Request) {
             tools,
             complete: model.complete,
             stream: model.stream,
-            onDelta: (text) => event(controller, { type: 'delta', text }),
+            onDelta: (text) => {
+              if (!hasStructuredRestaurantCards) event(controller, { type: 'delta', text });
+            },
             onToolStart: (name) => event(controller, { type: 'tool', name, status: 'running' }),
             onToolFinish: (name, toolResult, failed) => {
               event(controller, {
@@ -301,6 +305,7 @@ export async function POST(request: Request) {
                   const menuCard = menuCardFromResult(toolResult, activeConstraints);
                   if (menuCard) options = mergeMenuCard(options, menuCard);
                 }
+                hasStructuredRestaurantCards = options.length > 0;
                 if (name === 'preview_order') {
                   const confirmationId = toolResult.confirmationId;
                   if (
@@ -332,7 +337,9 @@ export async function POST(request: Request) {
             onPreview: async () => undefined,
           }),
         );
-        const reply = result.text;
+        const restaurantCount = new Set(options.map(({ restaurant }) => restaurant.id)).size;
+        const reply =
+          restaurantCount > 0 ? restaurantResultsIntroduction(restaurantCount) : result.text;
         await apiJson(request, `/api/conversations/${conversationId}/messages`, 'POST', {
           role: 'ASSISTANT',
           content: reply,
@@ -344,7 +351,9 @@ export async function POST(request: Request) {
           });
         if (cart !== undefined) event(controller, { type: 'cart', cart });
         if (preview !== undefined) event(controller, { type: 'preview', preview });
-        if (result.preview) {
+        if (restaurantCount > 0) {
+          event(controller, { type: 'delta', text: reply });
+        } else if (result.preview) {
           for (let index = 0; index < reply.length; index += 28)
             event(controller, { type: 'delta', text: reply.slice(index, index + 28) });
         }

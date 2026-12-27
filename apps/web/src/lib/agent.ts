@@ -1,6 +1,7 @@
 import type { ActiveConstraints } from './conversation-state';
 import type { ToolName } from './mcp';
 import { clarificationForVagueConfirmation, extractSearchDirectives } from './search-directives';
+import { restaurantResultsIntroduction } from './restaurant-results';
 
 export interface AgentTool {
   name: string;
@@ -417,6 +418,7 @@ export async function runAgentTurn(input: AgentTurnInput): Promise<AgentTurnResu
   ];
   const usedTools: ToolName[] = [];
   let lastSearchCount: number | undefined;
+  const completedRestaurantSearches = new Set<string>();
 
   for (let iteration = 0; iteration < 6; iteration += 1) {
     const completion = await input.complete(messages, definitions);
@@ -442,26 +444,16 @@ export async function runAgentTurn(input: AgentTurnInput): Promise<AgentTurnResu
         }
         if (consumed > 0) pending = pending.slice(consumed);
       });
-      if (lastSearchCount !== undefined) {
+      if (lastSearchCount !== undefined && usedTools.at(-1) === 'search_restaurants') {
         if (lastSearchCount === 0) {
           const grounded =
             'I didn’t find any options matching those filters in the available catalogue. You can remove a filter or try another cuisine.';
           input.onDelta(grounded);
           return { text: grounded, usedTools };
         }
-        const candidate = streamedText || pending || completion.content?.trim() || '';
-        if (
-          /\b(?:no|didn['’]?t|did not|couldn['’]?t|cannot)\s+(?:find|see|locate|match)\b|\bno\s+(?:results|options|restaurants)\b/i.test(
-            candidate,
-          )
-        ) {
-          const grounded = `I found ${lastSearchCount} matching restaurant${lastSearchCount === 1 ? '' : 's'} in the available catalogue.`;
-          input.onDelta(grounded);
-          return { text: grounded, usedTools };
-        }
-        const safe = enforceGroundedClaims(candidate || 'I found matching restaurants.', usedTools);
-        input.onDelta(safe);
-        return { text: safe, usedTools };
+        const grounded = restaurantResultsIntroduction(lastSearchCount);
+        input.onDelta(grounded);
+        return { text: grounded, usedTools };
       }
       if (streamedText && pending.length === 0 && finalText.length === 0) pending = streamedText;
       if (!pending && !finalText)
@@ -494,6 +486,18 @@ export async function runAgentTurn(input: AgentTurnInput): Promise<AgentTurnResu
       } catch {
         input.onToolFinish(name, undefined, true);
         throw new Error('The assistant returned invalid tool arguments.');
+      }
+      if (name === 'search_restaurants') {
+        const searchKey = JSON.stringify(args);
+        if (completedRestaurantSearches.has(searchKey)) {
+          const grounded =
+            lastSearchCount === 0
+              ? 'I didn’t find any options matching those filters in the available catalogue. You can remove a filter or try another cuisine.'
+              : restaurantResultsIntroduction(lastSearchCount ?? 0);
+          input.onDelta(grounded);
+          return { text: grounded, usedTools };
+        }
+        completedRestaurantSearches.add(searchKey);
       }
       input.onToolStart(name, args);
       try {

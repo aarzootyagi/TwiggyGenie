@@ -11,7 +11,7 @@ async function signUp(
   await page.goto('/');
   await page.getByLabel('Your name').fill('Phase Six Tester');
   await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Password').fill(password);
+  await page.getByRole('textbox', { name: 'Password' }).fill(password);
   await page.getByRole('combobox', { name: 'Diet' }).selectOption(options.diet ?? 'veg');
   await page.getByRole('combobox', { name: 'City' }).selectOption('Bengaluru');
   await page.getByLabel('Budget (₹)').fill(String(options.budget ?? 500));
@@ -84,7 +84,7 @@ test('signs up, searches, browses menu, edits and swaps the cart, previews, plac
   await page.getByRole('button', { name: 'Sign out' }).click();
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Password').fill(password);
+  await page.getByRole('textbox', { name: 'Password' }).fill(password);
   await page.getByRole('button', { name: 'Sign in securely' }).click();
   await expect(page.getByLabel('Message Genie')).toBeVisible();
   await expect(page.getByRole('region', { name: 'RECENT ORDERS' })).toContainText('CANCELLED');

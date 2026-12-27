@@ -49,7 +49,7 @@ function setup(overrides: Partial<Parameters<typeof runAgentTurn>[0]> = {}) {
 }
 
 describe('live LLM tool orchestration', () => {
-  it('selects an allowlisted MCP tool and streams the final model response', async () => {
+  it('selects an allowlisted MCP tool and summarizes structured restaurant results', async () => {
     const complete = vi
       .fn<ModelComplete>()
       .mockResolvedValueOnce({
@@ -68,7 +68,9 @@ describe('live LLM tool orchestration', () => {
     expect(complete.mock.calls[0]?.[1].map((tool) => tool.function.name)).not.toContain(
       'cancel_order',
     );
-    expect(result.text).toBe('Here are a few safe options.');
+    expect(result.text).toBe(
+      'I found 1 restaurant matching your preferences. Explore their menus below.',
+    );
     expect(onDelta.mock.calls.flat().join('')).toBe(result.text);
   });
 
@@ -137,25 +139,69 @@ describe('live LLM tool orchestration', () => {
     expect(result.text).not.toContain('I found several');
   });
 
-  it('does not let the model claim no results when search returned restaurants', async () => {
+  it('replaces verbose restaurant search prose with a concise introduction', async () => {
+    const restaurantList =
+      'Restaurant Cards\n\n| Restaurant | Cuisine | Rating | Matching Dish Count |\n| --- | --- | ---: | ---: |\n| Fable Fern Kitchen | South Indian | 4.4 | 4 |\n| Marigold Millet House | Healthy | 4.5 | 3 |';
     const { input, onDelta } = setup({
       complete: vi
         .fn<ModelComplete>()
         .mockResolvedValueOnce({ toolCalls: [toolCall('search_restaurants', {})] })
-        .mockResolvedValueOnce({ content: 'I found no restaurants.' }),
+        .mockResolvedValueOnce({ content: restaurantList }),
       stream: vi.fn(async (_messages, delta) => {
-        delta('I found no restaurants.');
-        return 'I found no restaurants.';
+        delta(restaurantList);
+        return restaurantList;
       }),
       callTool: vi.fn(async () => ({
-        restaurants: [{ restaurant: { id: 'R001' } }, { restaurant: { id: 'R002' } }],
+        restaurants: [
+          {
+            restaurant: {
+              id: 'R001',
+              name: 'Fable Fern Kitchen',
+              cuisine: 'South Indian',
+              rating: 4.4,
+              matchingDishCount: 4,
+            },
+          },
+          {
+            restaurant: {
+              id: 'R002',
+              name: 'Marigold Millet House',
+              cuisine: 'Healthy',
+              rating: 4.5,
+              matchingDishCount: 3,
+            },
+          },
+        ],
       })),
     });
 
     const result = await runAgentTurn(input);
 
-    expect(result.text).toBe('I found 2 matching restaurants in the available catalogue.');
+    expect(result.text).toBe(
+      'I found 2 restaurants matching your preferences. Explore their menus below.',
+    );
     expect(onDelta.mock.calls.flat().join('')).toBe(result.text);
+    expect(result.text).not.toContain('Fable Fern Kitchen');
+    expect(result.text).not.toContain('Marigold Millet House');
+  });
+
+  it('stops an identical repeated restaurant search instead of looping MCP calls', async () => {
+    const complete = vi
+      .fn<ModelComplete>()
+      .mockResolvedValueOnce({ toolCalls: [toolCall('search_restaurants', { city: 'Delhi' })] })
+      .mockResolvedValueOnce({ toolCalls: [toolCall('search_restaurants', { city: 'Delhi' })] });
+    const callTool = vi.fn(async () => ({
+      restaurants: [{ restaurant: { id: 'R001' } }],
+    }));
+    const { input } = setup({ complete, callTool });
+
+    const result = await runAgentTurn(input);
+
+    expect(result.text).toBe(
+      'I found 1 restaurant matching your preferences. Explore their menus below.',
+    );
+    expect(callTool).toHaveBeenCalledOnce();
+    expect(complete).toHaveBeenCalledTimes(2);
   });
 
   it('asks what an affirmative reply refers to instead of acting on an ambiguous question', async () => {

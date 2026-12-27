@@ -9,6 +9,7 @@ import {
   type CardGroup,
   type CardRestaurant,
 } from '@/lib/catalogue-cards';
+import { applyRestaurantStreamEvent, extractRestaurantCardPayload } from '@/lib/restaurant-results';
 
 type Profile = {
   name: string;
@@ -319,29 +320,35 @@ export default function GenieApp() {
           if (event.type === 'delta' && typeof event.text === 'string') {
             setMessages((current) =>
               current.map((item, index) =>
+                index === current.length - 1 ? applyRestaurantStreamEvent(item, event) : item,
+              ),
+            );
+          }
+          if (event.type === 'results') {
+            const payload = extractRestaurantCardPayload<CardGroup>(event);
+            const groups = (payload?.groups ?? []).map((group) => ({
+              ...group,
+              ...(payload?.limits === undefined
+                ? {}
+                : { limits: payload.limits as CardGroup['limits'] }),
+            }));
+            setMessages((current) =>
+              current.map((item, index) =>
                 index === current.length - 1
-                  ? { ...item, text: `${item.text}${event.text as string}` }
+                  ? applyRestaurantStreamEvent(item, { ...event, cards: groups })
                   : item,
               ),
             );
           }
-          if (event.type === 'results' && Array.isArray(event.cards)) {
-            const groups = event.cards as CardGroup[];
+          if (
+            event.type === 'final' ||
+            event.type === 'message' ||
+            event.type === 'final_message' ||
+            event.type === 'assistant_message'
+          ) {
             setMessages((current) =>
               current.map((item, index) =>
-                index === current.length - 1 ? { ...item, cards: groups } : item,
-              ),
-            );
-          }
-          if (event.type === 'results' && typeof event.cards === 'object' && event.cards !== null) {
-            const result = event.cards as { options?: CardGroup[]; limits?: CardGroup['limits'] };
-            const groups = (result.options ?? []).map((group) => ({
-              ...group,
-              limits: result.limits,
-            }));
-            setMessages((current) =>
-              current.map((item, index) =>
-                index === current.length - 1 ? { ...item, cards: groups } : item,
+                index === current.length - 1 ? applyRestaurantStreamEvent(item, event) : item,
               ),
             );
           }
