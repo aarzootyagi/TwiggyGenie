@@ -16,6 +16,7 @@ import {
   trackOrderInputSchema,
   viewCartInputSchema,
   type CatalogueProfile,
+  type OrderSummary,
   type UserCommerceContext,
 } from '@twiggy/domain';
 import {
@@ -439,12 +440,12 @@ function registerTools(
         openWorldHint: false,
       },
     },
-    async (args) => {
+    async (args: z.infer<typeof trackOrderInputSchema>) => {
       try {
         const input = inputObject(trackOrderInputSchema, args);
         const ordersFound = await orders.trackOrders(userId, input);
         return successToolResult({
-          orders: ordersFound.map((order) =>
+          orders: ordersFound.map((order: OrderSummary) =>
             withoutUserId(order as unknown as Record<string, unknown>),
           ),
         });
@@ -469,7 +470,7 @@ function registerTools(
         openWorldHint: false,
       },
     },
-    async (args) => {
+    async (args: z.infer<typeof cancelOrderInputSchema>) => {
       try {
         const input = inputObject(cancelOrderInputSchema, args);
         const order = await orders.cancelOrder(userId, input.orderId, { reason: input.reason });
